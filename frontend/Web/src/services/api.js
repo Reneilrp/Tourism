@@ -1,6 +1,8 @@
 const API_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  'http://localhost:8000/api/v1';
+  (typeof import.meta !== 'undefined' && import.meta.env?.PROD
+    ? 'https://40.115.161.32.sslip.io/api/v1'
+    : 'http://localhost:8000/api/v1');
 
 export async function fetchPOIs(params = {}) {
   try {
