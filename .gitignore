@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Environment variables
+.env
+.env.backup
+.env.production
+
+# Build Outputs
+dist/
+build/
+.expo/
+.vite/
+
+# Caches & Temp
+.phpunit.cache/
+.php-cs-fixer.cache
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.swp
+coverage/
+.nyc_output/
+
+# IDE & Editor
+.vscode/
+.idea/
+
+# AI Tooling, Assistants & Knowledge Graphs
+.taste-skill/
+graphify-out/
+CLAUDE.md
+[Cc]laude.md
+.claude/
+GEMINI.md
+.gemini/
