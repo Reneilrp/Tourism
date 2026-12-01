@@ -14,16 +14,17 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 
-# Copy backend source
+# Copy backend source (includes pre-seeded database/database.sqlite)
 COPY . .
 
 # Install PHP dependencies for production
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Ensure writable storage and seeded SQLite database
+# Ensure writable storage and SQLite database
 RUN mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache storage/logs database \
     && touch database/database.sqlite \
-    && chmod -R 775 storage bootstrap/cache database
+    && chmod -R 775 storage bootstrap/cache database \
+    && chmod 664 database/database.sqlite
 
 # Cloud Run injects PORT (default 8080)
 ENV PORT=8080
@@ -34,4 +35,4 @@ ENV DB_DATABASE=/app/database/database.sqlite
 
 EXPOSE 8080
 
-CMD php artisan config:clear && php -S 0.0.0.0:${PORT} -t public
+CMD ["sh", "-c", "if [ -z \"$APP_KEY\" ]; then export APP_KEY=$(php artisan key:generate --show --no-ansi); fi && php artisan config:clear && php artisan serve --host=0.0.0.0 --port=${PORT}"]
