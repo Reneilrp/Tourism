@@ -22,7 +22,14 @@ import {
   Navigation,
   Users,
   Check,
+  Download,
+  ExternalLink,
 } from 'lucide-react';
+
+const ANDROID_APK_ENV_URL =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ANDROID_APK_URL?.trim()) || '';
+const ANDROID_APK_LOCAL_PATH = '/safargo.apk';
+const EXPO_EAS_BUILDS_URL = 'https://expo.dev/accounts/pheinz/projects/safargo/builds';
 
 const QUICK_AI_PROMPTS = [
   '1-day Halal seafood & historic mosques near downtown',
@@ -49,6 +56,7 @@ export default function LandingPage({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPlan, setAiPlan] = useState(null);
   const [aiMeta, setAiMeta] = useState(null);
+  const [lastAiPrompt, setLastAiPrompt] = useState('');
 
   // Booking Modal State
   const [selectedBookingPkg, setSelectedBookingPkg] = useState(null);
@@ -63,6 +71,10 @@ export default function LandingPage({
   const [bookingSuccess, setBookingSuccess] = useState(null);
   const [bookingError, setBookingError] = useState('');
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
+
+  // Android APK download state
+  const [apkChecking, setApkChecking] = useState(false);
+  const [apkNotice, setApkNotice] = useState('');
 
   const filteredPois = useMemo(() => {
     return pois
@@ -239,6 +251,7 @@ export default function LandingPage({
       if (res?.data) {
         setAiPlan(res.data);
         setAiMeta({ source: res.source, model: res.model });
+        setLastAiPrompt(query.toLowerCase());
       }
     } finally {
       setAiLoading(false);
@@ -279,6 +292,45 @@ export default function LandingPage({
     setBookingForm({ name: '', email: '', phone: '', pax: 2, date: '', notes: '' });
   };
 
+  const triggerApkDownload = (url) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'SafarGo-v1.0.0.apk');
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const handleDownloadApk = async () => {
+    if (apkChecking) return;
+    setApkNotice('');
+
+    if (ANDROID_APK_ENV_URL) {
+      triggerApkDownload(ANDROID_APK_ENV_URL);
+      return;
+    }
+
+    setApkChecking(true);
+    try {
+      const res = await fetch(ANDROID_APK_LOCAL_PATH, { method: 'HEAD' });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && !contentType.includes('text/html')) {
+        triggerApkDownload(ANDROID_APK_LOCAL_PATH);
+        return;
+      }
+      setApkNotice(
+        'No Android APK binary is placed at public/safargo.apk yet. Build an internal APK with `eas build -p android --profile preview` inside frontend/Mobile or place your .apk file at frontend/Web/public/safargo.apk.'
+      );
+    } catch {
+      setApkNotice(
+        'Unable to verify local public/safargo.apk. You can download your preview APK directly from the Expo EAS Builds dashboard.'
+      );
+    } finally {
+      setApkChecking(false);
+    }
+  };
+
   const tierLabel = (tier) => {
     if (tier === 'tier1') return { text: 'Certified Halal', cls: 'bg-[#E6F5EF] text-[#146347] border-[#146347]/30' };
     if (tier === 'tier2') return { text: 'Muslim-Owned', cls: 'bg-[#E8F6F4] text-[#0D3B3E] border-[#2A9D8F]/30' };
@@ -313,6 +365,10 @@ export default function LandingPage({
             </button>
             <button onClick={() => scrollTo('packages')} className="hover:text-[#0D3B3E] dark:hover:text-[#E09F3E] transition-colors cursor-pointer">
               Tour Packages
+            </button>
+            <button onClick={() => scrollTo('companion')} className="hover:text-[#0D3B3E] dark:hover:text-[#E09F3E] transition-colors cursor-pointer inline-flex items-center gap-1.5">
+              <Download className="w-3.5 h-3.5 text-[#1B7F5C] dark:text-[#34D399]" />
+              Download APK
             </button>
           </nav>
 
@@ -444,7 +500,16 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* 3. ASYMMETRIC BENTO: PLACES & MOSQUES */}
+        {/* 3. STICKY LANDMARK CHAPTERS (Sadik Grand Mosque & Heritage Spotlight) */}
+        <ScrollShowcase
+          landmarks={showcaseLandmarks}
+          onViewRegistry={(cat) => {
+            setActiveCategoryFilter(cat || 'all');
+            scrollTo('places');
+          }}
+        />
+
+        {/* 4. ASYMMETRIC BENTO: PLACES & MOSQUES */}
         <section id="places" className="py-16 sm:py-20 bg-[#F2ECE1]/60 dark:bg-[#0B2527] border-y border-[#E6DFD3] dark:border-[#1B4A4D]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
@@ -595,7 +660,7 @@ export default function LandingPage({
                   />
 
                   <div className="flex flex-wrap gap-1.5">
-                    {QUICK_AI_PROMPTS.map((q) => (
+                    {QUICK_AI_PROMPTS.filter((q) => q.toLowerCase() !== lastAiPrompt).map((q) => (
                       <button
                         key={q}
                         type="button"
@@ -702,7 +767,8 @@ export default function LandingPage({
                         {aiMeta?.source === 'gemini-api' ? 'Live Gemini 2.5 Flash' : 'Verified Grounded Planner'}
                       </span>
                       <span className="text-xs font-bold text-[#52606D]">
-                        {aiPlan.stops?.length || 0} Curated Stops
+                        {aiPlan.stops?.length || 0}{' '}
+                        {aiPlan.response_type === 'direct_answer' ? 'Direct Matches' : 'Curated Stops'}
                       </span>
                     </div>
 
@@ -971,15 +1037,6 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* 7. STICKY LANDMARK CHAPTERS */}
-        <ScrollShowcase
-          landmarks={showcaseLandmarks}
-          onViewRegistry={(cat) => {
-            setActiveCategoryFilter(cat || 'all');
-            scrollTo('places');
-          }}
-        />
-
         {/* 8. MOBILE APP COMPANION & 24/7 TOURIST SAFETY */}
         <section id="companion" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#0D3B3E] rounded-3xl border border-[#E6DFD3] dark:border-[#1B4A4D] p-6 sm:p-10">
@@ -1010,6 +1067,44 @@ export default function LandingPage({
                     <div className="text-[11px] text-[#52606D] dark:text-slate-300 mt-0.5">Instant prayer-aligned day plans on mobile.</div>
                   </div>
                 </div>
+              </div>
+
+              {/* Android APK Download Action & Compatibility Info */}
+              <div className="pt-2 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleDownloadApk}
+                    disabled={apkChecking}
+                    className="bg-[#B84322] hover:bg-[#9C361A] disabled:opacity-60 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-xl min-h-[48px] transition-colors cursor-pointer inline-flex items-center gap-2 shadow-sm"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>{apkChecking ? 'Checking APK Package...' : 'Download Android APK'}</span>
+                  </button>
+
+                  <a
+                    href={EXPO_EAS_BUILDS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-[#FAF7F2] hover:bg-[#F2ECE1] dark:bg-[#082729] dark:hover:bg-[#0D3B3E] text-[#0D3B3E] dark:text-[#E09F3E] border border-[#E6DFD3] dark:border-[#1B4A4D] font-bold text-xs sm:text-sm px-4 py-3 rounded-xl min-h-[48px] transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <span>EAS Preview Builds</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+
+                  <span className="text-[11px] font-semibold text-[#52606D] dark:text-slate-300">
+                    v1.0.0 • Android 8.0+ • Offline Mapbox Ready
+                  </span>
+                </div>
+
+                {apkNotice && (
+                  <div
+                    role="status"
+                    className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#082729] border border-[#E6DFD3] dark:border-[#1B4A4D] text-xs text-[#52606D] dark:text-slate-200 leading-relaxed"
+                  >
+                    {apkNotice}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1182,7 +1277,7 @@ export default function LandingPage({
       )}
 
       {/* PERSISTENT BOTTOM-RIGHT FLOATING AI BOT */}
-      <FloatingBotWidget onViewPackages={() => scrollTo('packages')} />
+      <FloatingBotWidget onViewPackages={() => scrollTo('packages')} persona={aiPersona} />
     </div>
   );
 }

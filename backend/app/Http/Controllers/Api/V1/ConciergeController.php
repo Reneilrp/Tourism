@@ -22,6 +22,10 @@ class ConciergeController extends Controller
             'vibe' => 'nullable|string|in:balanced,cultural,food,mosque,shrine',
             'halal_strict' => 'nullable|boolean',
             'persona' => 'nullable|string|in:halal_tourist,christian_pilgrim,foreign_tourist',
+            'mode' => 'nullable|string|in:auto,direct,itinerary',
+            'history' => 'nullable|array|max:8',
+            'history.*.role' => 'required_with:history|string|in:user,model',
+            'history.*.text' => 'required_with:history|string|max:600',
         ]);
 
         $prompt = trim($validated['prompt']);
@@ -29,6 +33,8 @@ class ConciergeController extends Controller
         $vibe = $validated['vibe'] ?? 'balanced';
         $persona = $validated['persona'] ?? 'halal_tourist';
         $halalStrict = (bool) ($validated['halal_strict'] ?? false);
+        $responseMode = $this->resolveResponseMode($prompt, $days, $validated['mode'] ?? 'auto');
+        $history = $validated['history'] ?? [];
 
         $pois = Poi::where('is_active', true)
             ->when($halalStrict, function ($q) use ($persona) {
@@ -81,17 +87,30 @@ class ConciergeController extends Controller
                 default => 'The traveler is a Muslim/Halal traveler. Align daytime schedules naturally around Islamic prayer windows (Dhuhr ~12:08, Asr ~15:20, Maghrib ~18:14) and highlight NCMF-certified/Muslim-owned dining and mosques.',
             };
 
+            $modeInstruction = $responseMode === 'direct'
+                ? implode("\n", [
+                    'The traveler is asking a DIRECT QUESTION rather than requesting a full-day schedule.',
+                    'Answer their specific question directly in "summary" (2-3 concrete sentences with real Zamboanga place names, dishes, hours, or prayer/Mass times).',
+                    'Include ONLY the 2 to 4 most relevant places from poi_catalog in "stops". Do NOT invent a 09:00 AM–06:45 PM full-day itinerary.',
+                    'For each stop, set "time" to a short contextual badge such as "Nearby Match", "Open 10 AM–10 PM", "Dhuhr ~12:08 PM", or "Mass: 12:15 PM".',
+                ])
+                : 'Build a time-slotted multi-stop itinerary matching the requested days and vibe, using natural local times (e.g. "09:00 AM", "12:15 PM").';
+
+            $expectedType = $responseMode === 'direct' ? 'direct_answer' : 'itinerary';
+
             $systemInstruction = implode("\n", [
                 'You are SafarGo AI, an expert inclusive tourism & heritage concierge for Zamboanga City, Philippines.',
                 'Only recommend places from the provided POI catalog using exact poi_id and poi_name values.',
                 $personaGuidance,
+                $modeInstruction,
                 'Return strictly valid JSON matching this schema:',
                 '{',
-                '  "title": "short engaging itinerary title",',
-                '  "summary": "2-sentence traveler overview",',
+                '  "response_type": "direct_answer|itinerary",',
+                '  "title": "short engaging answer or itinerary title",',
+                '  "summary": "2-sentence direct answer or overview",',
                 '  "recommended_package": { "package_code": "package_a|package_b|package_c", "reason": "1 sentence why" },',
                 '  "stops": [',
-                '    { "time": "09:00 AM", "prayer_note": "optional prayer/mass/heritage note", "poi_id": "exact id", "poi_name": "exact name", "category": "worship|church|dining|cultural|market", "tier": "tier1|tier2|tier3|tier4", "tip": "1 short practical tip" }',
+                '    { "time": "Nearby Match or 09:00 AM", "prayer_note": "optional prayer/mass/heritage note", "poi_id": "exact id", "poi_name": "exact name", "category": "worship|church|dining|cultural|market", "tier": "tier1|tier2|tier3|tier4", "tip": "1 short practical tip" }',
                 '  ],',
                 '  "halal_assurance_note": "1 short practical faith/cultural assurance tip for Zamboanga"',
                 '}',
@@ -99,6 +118,7 @@ class ConciergeController extends Controller
 
             $userContext = json_encode([
                 'traveler_request' => $prompt,
+                'response_mode' => $responseMode,
                 'traveler_persona' => $persona,
                 'days' => $days,
                 'vibe' => $vibe,
@@ -107,6 +127,19 @@ class ConciergeController extends Controller
                 'poi_catalog' => $poiCatalog,
             ]);
 
+            $contents = [];
+            foreach ($history as $turn) {
+                $turnText = trim((string) ($turn['text'] ?? ''));
+                if ($turnText === '') {
+                    continue;
+                }
+                $contents[] = [
+                    'role' => $turn['role'] === 'model' ? 'model' : 'user',
+                    'parts' => [['text' => $turnText]],
+                ];
+            }
+            $contents[] = ['role' => 'user', 'parts' => [['text' => $userContext]]];
+
             try {
                 $response = Http::timeout(15)->post(
                     "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}",
@@ -114,9 +147,7 @@ class ConciergeController extends Controller
                         'systemInstruction' => [
                             'parts' => [['text' => $systemInstruction]],
                         ],
-                        'contents' => [
-                            ['role' => 'user', 'parts' => [['text' => $userContext]]],
-                        ],
+                        'contents' => $contents,
                         'generationConfig' => [
                             'temperature' => 0.4,
                             'responseMimeType' => 'application/json',
@@ -129,6 +160,8 @@ class ConciergeController extends Controller
                     $decoded = is_string($rawText) ? json_decode($rawText, true) : null;
 
                     if (is_array($decoded) && ! empty($decoded['stops'])) {
+                        $decoded['response_type'] = $decoded['response_type'] ?? $expectedType;
+
                         return response()->json([
                             'success' => true,
                             'source' => 'gemini-api',
@@ -143,7 +176,7 @@ class ConciergeController extends Controller
         }
 
         // Grounded offline/demo fallback when GEMINI_API_KEY is unset or network is unavailable
-        $fallback = $this->buildGroundedFallback($pois, $prompt, $days, $vibe, $halalStrict, $persona);
+        $fallback = $this->buildGroundedFallback($pois, $prompt, $days, $vibe, $halalStrict, $persona, $responseMode);
 
         return response()->json([
             'success' => true,
@@ -153,7 +186,35 @@ class ConciergeController extends Controller
         ]);
     }
 
-    private function buildGroundedFallback($pois, string $prompt, int $days, string $vibe, bool $halalStrict, string $persona = 'halal_tourist'): array
+    private function resolveResponseMode(string $prompt, int $days, string $explicitMode = 'auto'): string
+    {
+        if (in_array($explicitMode, ['direct', 'itinerary'], true)) {
+            return $explicitMode;
+        }
+
+        if ($days > 1) {
+            return 'itinerary';
+        }
+
+        $lower = strtolower($prompt);
+        $itineraryKeywords = ['itinerary', 'day tour', 'day trail', '1-day', '2-day', '3-day', 'schedule', 'plan a', 'full day', 'all day'];
+        foreach ($itineraryKeywords as $kw) {
+            if (str_contains($lower, $kw)) {
+                return 'itinerary';
+            }
+        }
+
+        $directKeywords = ['near me', 'nearby', 'closest', 'nearest', 'where ', 'what time', 'what are', 'which ', 'how ', 'recommend', 'best ', 'package', '?'];
+        foreach ($directKeywords as $kw) {
+            if (str_contains($lower, $kw)) {
+                return 'direct';
+            }
+        }
+
+        return 'itinerary';
+    }
+
+    private function buildGroundedFallback($pois, string $prompt, int $days, string $vibe, bool $halalStrict, string $persona = 'halal_tourist', string $responseMode = 'itinerary'): array
     {
         $lower = strtolower($prompt);
         $preferFood = $vibe === 'food' || str_contains($lower, 'food') || str_contains($lower, 'eat') || str_contains($lower, 'satti') || str_contains($lower, 'seafood');
@@ -166,7 +227,42 @@ class ConciergeController extends Controller
         $churches = $pois->where('category', 'church')->values();
         $cultural = $pois->whereIn('category', ['cultural', 'market'])->values();
 
-        if ($persona === 'christian_pilgrim' || $preferShrine) {
+        if (str_contains($lower, 'seafood')) {
+            $dining = $dining->sortByDesc(fn ($p) => str_contains(strtolower(($p->name ?? '').' '.($p->cuisine ?? '')), 'seafood') ? 1 : 0)->values();
+        } elseif (str_contains($lower, 'satti') || str_contains($lower, 'coffee')) {
+            $dining = $dining->sortByDesc(fn ($p) => str_contains(strtolower(($p->name ?? '').' '.($p->cuisine ?? '')), 'satti') || str_contains(strtolower(($p->name ?? '').' '.($p->cuisine ?? '')), 'coffee') ? 1 : 0)->values();
+        }
+
+        if ($responseMode === 'direct') {
+            $slots = match (true) {
+                $preferFood && $preferMosque => [
+                    ['time' => 'Halal Seafood', 'prayer_note' => 'Nearest Halal kitchen match', 'pool' => $dining],
+                    ['time' => 'Nearby Mosque', 'prayer_note' => 'Wudu & daily prayers open', 'pool' => $worship],
+                    ['time' => 'Tausug Dining', 'prayer_note' => 'NCMF-verified Halal kitchen', 'pool' => $dining],
+                    ['time' => 'Historic Masjid', 'prayer_note' => 'Female prayer area available', 'pool' => $worship],
+                ],
+                $preferShrine => [
+                    ['time' => 'Mass: 6 AM, 12:15 & 5:30 PM', 'prayer_note' => 'Catholic shrine & candle devotion', 'pool' => $churches],
+                    ['time' => 'Cathedral Mass', 'prayer_note' => 'Downtown Zamboanga parish', 'pool' => $churches],
+                    ['time' => 'Nearby Heritage', 'prayer_note' => 'Adjacent 17th-century landmark', 'pool' => $cultural],
+                ],
+                $preferMosque || str_contains($lower, 'dhuhr') || str_contains($lower, 'prayer') => [
+                    ['time' => 'Dhuhr ~12:08 PM', 'prayer_note' => 'Central / accessible mosque', 'pool' => $worship],
+                    ['time' => 'Asr ~03:20 PM', 'prayer_note' => 'Running wudu & female area', 'pool' => $worship],
+                    ['time' => 'Heritage Masjid', 'prayer_note' => 'Open for 5 daily prayers', 'pool' => $worship],
+                ],
+                $preferFood => [
+                    ['time' => 'Top Halal Match', 'prayer_note' => 'NCMF-certified / Muslim-owned', 'pool' => $dining],
+                    ['time' => 'Local Specialty', 'prayer_note' => 'Downtown & coastal access', 'pool' => $dining],
+                    ['time' => 'Nearby Musalla', 'prayer_note' => 'Closest prayer facility', 'pool' => $worship],
+                ],
+                default => [
+                    ['time' => 'Top Match', 'prayer_note' => 'Verified Zamboanga landmark', 'pool' => $cultural->merge($churches)],
+                    ['time' => 'Verified Worship', 'prayer_note' => 'Open daily for visitors', 'pool' => $worship],
+                    ['time' => 'Halal Dining', 'prayer_note' => 'NCMF-certified local favorite', 'pool' => $dining],
+                ],
+            };
+        } elseif ($persona === 'christian_pilgrim' || $preferShrine) {
             $slots = [
                 ['time' => '08:00 AM', 'prayer_note' => 'Morning Mass & Heritage Start', 'pool' => $churches->isNotEmpty() ? $churches : $cultural],
                 ['time' => '10:00 AM', 'prayer_note' => '17th-Century Heritage Walk', 'pool' => $cultural],
@@ -230,6 +326,8 @@ class ConciergeController extends Controller
             : 'Fits a flexible self-paced city circuit with prayer-time alerts.';
 
         $title = match (true) {
+            $responseMode === 'direct' && str_contains($lower, 'package') => 'Recommended Zamboanga Tour Packages',
+            $responseMode === 'direct' => 'Nearby Verified Picks in Zamboanga',
             $days > 1 => "{$days}-Day Zamboanga Interfaith & Heritage Trail",
             $persona === 'christian_pilgrim' => 'Zamboanga Shrine & Mass Heritage Trail',
             $persona === 'foreign_tourist' => 'Zamboanga Heritage & Culinary Day Trail',
@@ -242,15 +340,25 @@ class ConciergeController extends Controller
             default => 'All listed dining spots are NCMF-certified or Muslim-owned, and mosques include wudu & female prayer areas.',
         };
 
-        return [
-            'title' => $title,
-            'summary' => sprintf(
+        $topNames = collect($stops)->take(3)->pluck('poi_name')->implode(', ');
+        $summary = $responseMode === 'direct'
+            ? sprintf(
+                'Top verified matches for "%s": %s. Open any spot on the Map for walking directions, prayer/Mass windows, and NCMF details.',
+                $prompt,
+                $topNames ?: 'Downtown Zamboanga highlights'
+            )
+            : sprintf(
                 'Curated around "%s" with %s stops verified across downtown Zamboanga and coastal heritage districts.',
                 $prompt,
                 $persona === 'christian_pilgrim'
                     ? 'Catholic shrines, Mass windows, and heritage'
                     : ($halalStrict ? 'strict Tier 1–2 Halal' : 'inclusive heritage & local dining')
-            ),
+            );
+
+        return [
+            'response_type' => $responseMode === 'direct' ? 'direct_answer' : 'itinerary',
+            'title' => $title,
+            'summary' => $summary,
             'recommended_package' => [
                 'package_code' => $packageCode,
                 'reason' => $packageReason,

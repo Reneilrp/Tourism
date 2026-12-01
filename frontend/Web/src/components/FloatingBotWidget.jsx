@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Sparkles,
   X,
@@ -8,33 +8,46 @@ import {
   ArrowLeft,
   CheckCircle2,
   ShieldCheck,
+  RotateCcw,
 } from 'lucide-react';
 import { askGeminiConcierge } from '../services/api';
 
-const PREDEFINED_QUESTIONS = [
+const QUESTION_POOL = [
   'Halal seafood & mosques near me',
   '1-day Zamboanga heritage & coffee trail',
   'Closest mosque for Dhuhr prayer',
   'Best family tour package',
+  'Fort Pilar Mass & shrine schedule',
+  'Where to buy Yakan weaves & souvenirs?',
+  'Authentic Satti & Kahawa Sug spots',
 ];
 
-export default function FloatingBotWidget({ onViewPackages }) {
+const INITIAL_WELCOME = {
+  id: 'web-bot-welcome',
+  sender: 'bot',
+  text: 'Assalamu Alaikum! Tap a quick question below or ask SafarGo AI about Halal food, mosques, shrines, and Zamboanga itineraries.',
+  plan: null,
+};
+
+function formatModelLabel(model) {
+  if (!model || model === 'gemini-2.5-flash') return 'Live Gemini 2.5 Flash';
+  return `Live ${model}`;
+}
+
+export default function FloatingBotWidget({ onViewPackages, persona = 'halal_tourist' }) {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isFullChatOpen, setIsFullChatOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [days, setDays] = useState(1);
   const [vibe, setVibe] = useState('balanced');
-  const [halalStrict, setHalalStrict] = useState(true);
+  const [halalStrict, setHalalStrict] = useState(persona === 'halal_tourist');
 
-  const [messages, setMessages] = useState([
-    {
-      id: 'web-bot-welcome',
-      sender: 'bot',
-      text: 'Assalamu Alaikum! Tap a quick question below or ask SafarGo AI about Halal food, mosques, and Zamboanga itineraries.',
-      plan: null,
-    },
-  ]);
+  const [messages, setMessages] = useState([INITIAL_WELCOME]);
+
+  useEffect(() => {
+    setHalalStrict(persona === 'halal_tourist');
+  }, [persona]);
 
   const miniScrollRef = useRef(null);
   const fullScrollRef = useRef(null);
@@ -48,9 +61,32 @@ export default function FloatingBotWidget({ onViewPackages }) {
     }
   }, [messages, loading, isPopupOpen, isFullChatOpen]);
 
+  const remainingQuestions = useMemo(() => {
+    const asked = new Set(
+      messages
+        .filter((m) => m.sender === 'user')
+        .map((m) => m.text.trim().toLowerCase())
+    );
+    return QUESTION_POOL.filter((q) => !asked.has(q.trim().toLowerCase())).slice(0, 4);
+  }, [messages]);
+
+  const handleResetChat = () => {
+    if (loading) return;
+    setMessages([INITIAL_WELCOME]);
+    setInput('');
+  };
+
   const handleSend = async (customQuestion) => {
     const query = (customQuestion ?? input).trim();
     if (!query || loading) return;
+
+    const history = messages
+      .filter((m) => m.id !== INITIAL_WELCOME.id && m.text)
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        text: m.plan?.title ? `${m.plan.title}: ${m.text}` : m.text,
+      }));
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -67,6 +103,8 @@ export default function FloatingBotWidget({ onViewPackages }) {
         days,
         vibe,
         halalStrict,
+        persona,
+        history,
       });
       if (res?.data) {
         setMessages((prev) => [
@@ -159,6 +197,17 @@ export default function FloatingBotWidget({ onViewPackages }) {
                 />
                 Tier 1–2 Only
               </label>
+              {messages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleResetChat}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E6DFD3] dark:border-white/20 text-xs font-bold inline-flex items-center gap-1 hover:bg-[#F2ECE1] dark:hover:bg-[#082729] cursor-pointer"
+                  aria-label="Reset chat conversation"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">New</span>
+                </button>
+              )}
             </div>
           </header>
 
@@ -183,11 +232,18 @@ export default function FloatingBotWidget({ onViewPackages }) {
                     <div className="flex-1 space-y-3">
                       <div className="bg-white dark:bg-[#0D3B3E] border border-[#E6DFD3] dark:border-[#1B4A4D] rounded-2xl rounded-tl-xs p-4 space-y-2">
                         {msg.plan && (
-                          <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#E6F5EF] text-[#1B7F5C]">
-                            <CheckCircle2 className="w-3 h-3" />
-                            {msg.source === 'gemini-api'
-                              ? `Live ${msg.model || 'Gemini 2.5 Flash'}`
-                              : 'Verified Grounded Planner'}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#E6F5EF] text-[#1B7F5C]">
+                              <CheckCircle2 className="w-3 h-3" />
+                              {msg.source === 'gemini-api'
+                                ? formatModelLabel(msg.model)
+                                : 'Verified Grounded Planner'}
+                            </div>
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F2ECE1] dark:bg-[#082729] text-[#52606D] dark:text-[#E09F3E]">
+                              {msg.plan.response_type === 'direct_answer'
+                                ? `${msg.plan.stops?.length || 0} Direct Picks`
+                                : `${msg.plan.stops?.length || 0} Stop Itinerary`}
+                            </span>
                           </div>
                         )}
                         {msg.plan?.title && (
@@ -258,7 +314,7 @@ export default function FloatingBotWidget({ onViewPackages }) {
 
               {loading && (
                 <div className="text-xs font-bold text-[#52606D] dark:text-slate-300">
-                  SafarGo AI is building your Zamboanga route...
+                  SafarGo AI is looking up verified Zamboanga picks...
                 </div>
               )}
             </div>
@@ -267,18 +323,20 @@ export default function FloatingBotWidget({ onViewPackages }) {
           {/* Full Chat Bottom Composer */}
           <div className="border-t border-[#E6DFD3] dark:border-[#1B4A4D] bg-white dark:bg-[#0D3B3E] p-4 shrink-0">
             <div className="max-w-3xl mx-auto space-y-2.5">
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {PREDEFINED_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => handleSend(q)}
-                    className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full bg-[#F2ECE1] dark:bg-[#082729] border border-[#E6DFD3] dark:border-[#1B4A4D] text-[#0D3B3E] dark:text-[#E09F3E] hover:bg-[#E6DFD3] cursor-pointer"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
+              {remainingQuestions.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {remainingQuestions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => handleSend(q)}
+                      className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full bg-[#F2ECE1] dark:bg-[#082729] border border-[#E6DFD3] dark:border-[#1B4A4D] text-[#0D3B3E] dark:text-[#E09F3E] hover:bg-[#E6DFD3] cursor-pointer"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -333,6 +391,16 @@ export default function FloatingBotWidget({ onViewPackages }) {
               </div>
 
               <div className="flex items-center gap-1.5">
+                {messages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleResetChat}
+                    aria-label="Reset floating chat"
+                    className="w-8 h-8 rounded-full bg-[#F2ECE1] dark:bg-[#0D3B3E] flex items-center justify-center text-[#52606D] dark:text-slate-300 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={openFullChatUI}
@@ -352,24 +420,26 @@ export default function FloatingBotWidget({ onViewPackages }) {
               </div>
             </div>
 
-            {/* Predefined Floating Questions */}
-            <div className="px-3.5 py-2.5 border-b border-[#E6DFD3] dark:border-[#1B4A4D] bg-white dark:bg-[#0D3B3E]">
-              <div className="text-[9px] font-extrabold uppercase tracking-widest text-[#82909E] mb-1.5">
-                Quick Questions
+            {/* Unasked Follow-Up Quick Questions */}
+            {remainingQuestions.length > 0 && (
+              <div className="px-3.5 py-2.5 border-b border-[#E6DFD3] dark:border-[#1B4A4D] bg-white dark:bg-[#0D3B3E]">
+                <div className="text-[9px] font-extrabold uppercase tracking-widest text-[#82909E] mb-1.5">
+                  {messages.length > 1 ? 'Follow-Up Suggestions' : 'Quick Questions'}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {remainingQuestions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => handleSend(q)}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F2ECE1] dark:bg-[#082729] border border-[#E6DFD3] dark:border-[#1B4A4D] text-[#0D3B3E] dark:text-[#E09F3E] hover:bg-[#E6DFD3] cursor-pointer text-left"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {PREDEFINED_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => handleSend(q)}
-                    className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F2ECE1] dark:bg-[#082729] border border-[#E6DFD3] dark:border-[#1B4A4D] text-[#0D3B3E] dark:text-[#E09F3E] hover:bg-[#E6DFD3] cursor-pointer text-left"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
 
             {/* Mini Chatbox Thread */}
             <div

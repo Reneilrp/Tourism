@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,18 +13,22 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
+import { useApp } from '../context/AppContext';
 import { askGeminiConcierge } from '../services/api';
 
-const PREDEFINED_QUESTIONS = [
+const QUESTION_POOL = [
   'Halal seafood & mosques near me',
   '1-day Zamboanga heritage & coffee trail',
   'Closest mosque for Dhuhr prayer',
   'Best family tour package',
+  'Fort Pilar Mass & shrine schedule',
+  'Where to buy Yakan weaves & souvenirs?',
 ];
 
 export default function FloatingBotWidget({ navigationRef, currentRoute }) {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
+  const { userPersona = 'halal_tourist' } = useApp();
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -33,10 +37,19 @@ export default function FloatingBotWidget({ navigationRef, currentRoute }) {
     {
       id: 'bot-init',
       sender: 'bot',
-      text: 'Hi traveler! Tap a quick question below or ask me anything about Zamboanga Halal spots, mosques & tours.',
+      text: 'Hi traveler! Tap a quick question below or ask me anything about Zamboanga Halal spots, mosques, shrines & tours.',
       plan: null,
     },
   ]);
+
+  const remainingQuestions = useMemo(() => {
+    const asked = new Set(
+      messages
+        .filter((m) => m.sender === 'user')
+        .map((m) => m.text.trim().toLowerCase())
+    );
+    return QUESTION_POOL.filter((q) => !asked.has(q.trim().toLowerCase())).slice(0, 4);
+  }, [messages]);
 
   // Hide on full-screen modals, detail views, and the full Concierge Chatbox screen
   const hiddenRoutes = ['Concierge', 'PlaceDetail', 'QiblaCompass'];
@@ -50,6 +63,14 @@ export default function FloatingBotWidget({ navigationRef, currentRoute }) {
   const handleAsk = async (questionText) => {
     const query = (questionText ?? input).trim();
     if (!query || loading) return;
+
+    const history = messages
+      .filter((m) => m.id !== 'bot-init' && m.text)
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        text: m.plan?.title ? `${m.plan.title}: ${m.text}` : m.text,
+      }));
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -67,12 +88,14 @@ export default function FloatingBotWidget({ navigationRef, currentRoute }) {
         prompt: query,
         days: 1,
         vibe: 'balanced',
-        halalStrict: true,
+        halalStrict: userPersona === 'halal_tourist',
+        persona: userPersona,
+        history,
       });
       if (res?.data) {
         const stopNames = (res.data.stops || [])
           .slice(0, 3)
-          .map((s) => `${s.time} ${s.poi_name}`)
+          .map((s) => `${s.time} — ${s.poi_name}`)
           .join('\n• ');
         const replyText = stopNames
           ? `${res.data.summary}\n\n• ${stopNames}`
@@ -155,26 +178,30 @@ export default function FloatingBotWidget({ navigationRef, currentRoute }) {
               </View>
             </View>
 
-            {/* Predefined Floating Question Pills */}
-            <View style={styles.predefinedSection}>
-              <Text style={styles.predefinedLabel}>QUICK QUESTIONS</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.predefinedRow}
-              >
-                {PREDEFINED_QUESTIONS.map((q) => (
-                  <TouchableOpacity
-                    key={q}
-                    style={styles.questionPill}
-                    onPress={() => handleAsk(q)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.questionPillText}>{q}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
+            {/* Unasked Predefined / Follow-up Question Pills */}
+            {remainingQuestions.length > 0 && (
+              <View style={styles.predefinedSection}>
+                <Text style={styles.predefinedLabel}>
+                  {messages.length > 1 ? 'FOLLOW-UP QUESTIONS' : 'QUICK QUESTIONS'}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.predefinedRow}
+                >
+                  {remainingQuestions.map((q) => (
+                    <TouchableOpacity
+                      key={q}
+                      style={styles.questionPill}
+                      onPress={() => handleAsk(q)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.questionPillText}>{q}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
 
             {/* Mini Chatbox Thread */}
             <ScrollView

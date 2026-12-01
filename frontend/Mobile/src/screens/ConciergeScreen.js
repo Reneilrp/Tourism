@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -18,9 +18,11 @@ import { useApp } from '../context/AppContext';
 import { askGeminiConcierge } from '../services/api';
 
 const QUICK_PROMPTS = [
+  'Halal seafood & mosques near me',
   '1-day Halal seafood & historic mosques near downtown',
-  'Morning Satti breakfast, heritage fort & sunset prayer trail',
+  'Closest mosque for Dhuhr prayer',
   '2-day family itinerary with wheelchair-friendly mosques',
+  'Fort Pilar Mass & shrine schedule',
   'Local coffee, Yakan weaves & Muslim-owned spots',
 ];
 
@@ -80,9 +82,26 @@ export default function ConciergeScreen({ navigation, route }) {
     }, 100);
   }, [messages, loading]);
 
+  const remainingPrompts = useMemo(() => {
+    const asked = new Set(
+      messages
+        .filter((m) => m.sender === 'user')
+        .map((m) => m.text.trim().toLowerCase())
+    );
+    return QUICK_PROMPTS.filter((q) => !asked.has(q.trim().toLowerCase())).slice(0, 4);
+  }, [messages]);
+
   const handleSend = async (customText) => {
     const query = (customText ?? inputText).trim();
     if (!query || loading) return;
+
+    const history = messages
+      .filter((m) => m.id !== DEFAULT_WELCOME.id && m.text)
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        text: m.plan?.title ? `${m.plan.title}: ${m.text}` : m.text,
+      }));
 
     const userMsg = {
       id: `user-${Date.now()}`,
@@ -101,6 +120,7 @@ export default function ConciergeScreen({ navigation, route }) {
         vibe,
         halalStrict,
         persona: userPersona,
+        history,
       });
 
       if (response?.data) {
@@ -362,23 +382,25 @@ export default function ConciergeScreen({ navigation, route }) {
             { paddingBottom: Math.max(insets.bottom, 12) },
           ]}
         >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsRow}
-          >
-            {QUICK_PROMPTS.map((q) => (
-              <TouchableOpacity
-                key={q}
-                style={styles.promptChip}
-                onPress={() => handleSend(q)}
-              >
-                <Text style={styles.promptChipText} numberOfLines={1}>
-                  {q}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          {remainingPrompts.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {remainingPrompts.map((q) => (
+                <TouchableOpacity
+                  key={q}
+                  style={styles.promptChip}
+                  onPress={() => handleSend(q)}
+                >
+                  <Text style={styles.promptChipText} numberOfLines={1}>
+                    {q}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
 
           <View style={styles.inputRow}>
             <TextInput

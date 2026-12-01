@@ -97,6 +97,12 @@ describe('SafarGo Tourist-Only Web Suite', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Baitul Maal Native Halal Bistro').length).toBeGreaterThan(0);
     });
+
+    const showcase = document.getElementById('showcase');
+    const places = document.getElementById('places');
+    expect(showcase).toBeInTheDocument();
+    expect(places).toBeInTheDocument();
+    expect(showcase.compareDocumentPosition(places) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('2. Filters places by category chip', async () => {
@@ -163,5 +169,41 @@ describe('SafarGo Tourist-Only Web Suite', () => {
       expect(screen.getByText(/Reservation Confirmed/i)).toBeInTheDocument();
       expect(screen.getByText('SLW-2026-9901')).toBeInTheDocument();
     });
+  });
+
+  it('5. Removes asked quick question chip from FloatingBotWidget after answering', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Open SafarGo AI travel bot/i }));
+
+    const quickQuestion = screen.getByRole('button', { name: 'Halal seafood & mosques near me' });
+    fireEvent.click(quickQuestion);
+
+    await waitFor(() => {
+      expect(api.askGeminiConcierge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          prompt: 'Halal seafood & mosques near me',
+        })
+      );
+      expect(screen.queryByRole('button', { name: 'Halal seafood & mosques near me' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('6. Renders Android APK download CTA and surfaces build status cleanly when local binary is absent', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      headers: new Headers({ 'content-type': 'text/html' }),
+    });
+
+    render(<App />);
+
+    const apkBtn = screen.getByRole('button', { name: /Download Android APK/i });
+    fireEvent.click(apkBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/public\/safargo\.apk/i);
+    });
+
+    fetchSpy.mockRestore();
   });
 });

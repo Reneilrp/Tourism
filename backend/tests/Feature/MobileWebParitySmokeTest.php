@@ -224,4 +224,29 @@ class MobileWebParitySmokeTest extends TestCase
             ->assertJson(['success' => true]);
         $this->assertNotEmpty($conciergeRes->json('data.stops'));
     }
+
+    public function test_direct_questions_return_direct_answer_mode(): void
+    {
+        $res = $this->postJson('/api/v1/concierge', [
+            'prompt' => 'Halal seafood & mosques near me',
+            'days' => 1,
+            'vibe' => 'balanced',
+            'halal_strict' => true,
+            'history' => [
+                ['role' => 'user', 'text' => 'Hi'],
+                ['role' => 'model', 'text' => 'Hello! How can I help you explore Zamboanga?'],
+            ],
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'response_type' => 'direct_answer',
+                ],
+            ]);
+
+        $this->assertNotEmpty($res->json('data.stops'));
+        $this->assertLessThanOrEqual(4, count($res->json('data.stops')));
+    }
 }

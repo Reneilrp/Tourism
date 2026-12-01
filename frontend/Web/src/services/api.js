@@ -71,13 +71,27 @@ export async function submitPackageBooking(payload) {
   };
 }
 
+function resolveConciergeMode(prompt = '', days = 1, explicitMode = 'auto') {
+  if (explicitMode === 'direct' || explicitMode === 'itinerary') return explicitMode;
+  if (days > 1) return 'itinerary';
+  const lower = prompt.toLowerCase();
+  const itineraryTerms = ['itinerary', 'day tour', 'day trail', '1-day', '2-day', '3-day', 'schedule', 'plan a', 'full day', 'all day'];
+  if (itineraryTerms.some((t) => lower.includes(t))) return 'itinerary';
+  const directTerms = ['near me', 'nearby', 'closest', 'nearest', 'where ', 'what time', 'what are', 'which ', 'how ', 'recommend', 'best ', 'package', '?'];
+  if (directTerms.some((t) => lower.includes(t))) return 'direct';
+  return 'itinerary';
+}
+
 export async function askGeminiConcierge({
   prompt,
   days = 1,
   vibe = 'balanced',
   halalStrict = false,
   persona = 'halal_tourist',
+  mode = 'auto',
+  history = [],
 }) {
+  const responseMode = resolveConciergeMode(prompt, days, mode);
   try {
     const res = await fetch(`${API_BASE}/concierge`, {
       method: 'POST',
@@ -91,6 +105,8 @@ export async function askGeminiConcierge({
         vibe,
         halal_strict: halalStrict,
         persona,
+        mode,
+        ...(Array.isArray(history) && history.length > 0 ? { history: history.slice(-8) } : {}),
       }),
     });
     if (res.ok) {
@@ -107,7 +123,14 @@ export async function askGeminiConcierge({
   const pool = halalStrict && persona === 'halal_tourist'
     ? all.filter((p) => p.tier === 'tier1' || p.tier === 'tier2')
     : all;
-  const dining = pool.filter((p) => p.category === 'dining');
+  const lower = prompt.toLowerCase();
+  const dining = pool
+    .filter((p) => p.category === 'dining')
+    .sort((a, b) => {
+      const matchA = `${a.name} ${a.cuisine}`.toLowerCase().includes('seafood') && lower.includes('seafood') ? 1 : 0;
+      const matchB = `${b.name} ${b.cuisine}`.toLowerCase().includes('seafood') && lower.includes('seafood') ? 1 : 0;
+      return matchB - matchA;
+    });
   const worship = pool.filter((p) => p.category === 'worship');
   const churches = pool.filter((p) => p.category === 'church');
   const cultural = pool.filter((p) => p.category === 'cultural' || p.category === 'market');
@@ -121,8 +144,33 @@ export async function askGeminiConcierge({
       ? churches[0] || cultural[0]
       : cultural[0] || worship[0];
 
+  const preferFood = vibe === 'food' || lower.includes('food') || lower.includes('seafood') || lower.includes('satti');
+  const preferMosque = vibe === 'mosque' || lower.includes('mosque') || lower.includes('masjid') || lower.includes('dhuhr') || lower.includes('prayer');
+  const preferShrine = persona === 'christian_pilgrim' || vibe === 'shrine' || lower.includes('mass') || lower.includes('pilar') || lower.includes('church');
+
   const picks =
-    persona === 'christian_pilgrim' || vibe === 'shrine'
+    responseMode === 'direct'
+      ? preferFood && preferMosque
+        ? [
+            { time: 'Halal Seafood', prayer_note: 'Nearest Halal kitchen match', poi: dining[0] || pool[1] },
+            { time: 'Nearby Mosque', prayer_note: 'Wudu & daily prayers open', poi: worship[0] || pool[0] },
+            { time: 'Tausug Dining', prayer_note: 'NCMF-verified Halal kitchen', poi: dining[1] || dining[0] || pool[2] },
+          ]
+        : preferShrine
+        ? [
+            { time: 'Mass: 6 AM, 12:15 & 5:30 PM', prayer_note: 'Catholic shrine & candle devotion', poi: churches[0] || cultural[0] },
+            { time: 'Cathedral Mass', prayer_note: 'Downtown Zamboanga parish', poi: churches[1] || cultural[0] },
+          ]
+        : preferMosque
+        ? [
+            { time: 'Dhuhr ~12:08 PM', prayer_note: 'Running wudu & female area', poi: worship[0] || pool[0] },
+            { time: 'Open 5 Prayers', prayer_note: 'Verified Zamboanga mosque', poi: worship[1] || worship[0] || pool[0] },
+          ]
+        : [
+            { time: 'Top Halal Match', prayer_note: 'NCMF-certified local favorite', poi: dining[0] || cultural[0] || pool[0] },
+            { time: 'Nearby Landmark', prayer_note: 'Downtown Zamboanga', poi: cultural[0] || worship[0] || pool[0] },
+          ]
+      : persona === 'christian_pilgrim' || vibe === 'shrine'
       ? [
           { time: '08:00 AM', prayer_note: 'Morning Mass & Heritage Start', poi: churches[0] || cultural[0] },
           { time: '10:00 AM', prayer_note: '17th-Century Heritage Walk', poi: cultural[0] || pool[0] },
@@ -163,7 +211,9 @@ export async function askGeminiConcierge({
   }
 
   const title =
-    days > 1
+    responseMode === 'direct'
+      ? 'Nearby Verified Picks in Zamboanga'
+      : days > 1
       ? `${days}-Day Zamboanga Interfaith & Heritage Trail`
       : persona === 'christian_pilgrim'
       ? 'Zamboanga Shrine & Mass Heritage Trail'
@@ -183,8 +233,12 @@ export async function askGeminiConcierge({
     source: 'offline-grounded',
     model: 'gemini-2.5-flash',
     data: {
+      response_type: responseMode === 'direct' ? 'direct_answer' : 'itinerary',
       title,
-      summary: `Curated around "${prompt}" using verified Zamboanga City landmarks, worship spaces, and historic districts.`,
+      summary:
+        responseMode === 'direct'
+          ? `Top verified matches for "${prompt}": ${stops.map((s) => s.poi_name).join(', ')}.`
+          : `Curated around "${prompt}" using verified Zamboanga City landmarks, worship spaces, and historic districts.`,
       recommended_package: {
         package_code: days >= 2 ? 'package_a' : 'package_b',
         reason:

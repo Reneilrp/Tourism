@@ -183,6 +183,22 @@ describe('Mobile & Web Parity Smoke Test Suite', () => {
       expect(res.data.stops.length).toBeGreaterThan(0);
     });
 
+    test('askGeminiConcierge returns direct_answer for direct nearby questions offline', async () => {
+      global.fetch.mockRejectedValueOnce(new Error('Offline at venue'));
+
+      const res = await askGeminiConcierge({
+        prompt: 'Halal seafood & mosques near me',
+        days: 1,
+        vibe: 'balanced',
+        halalStrict: true,
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.data.response_type).toBe('direct_answer');
+      expect(res.data.stops.length).toBeGreaterThan(0);
+      expect(res.data.stops.length).toBeLessThanOrEqual(4);
+    });
+
     test('getTodayPrayers retrieves synced prayer times & Qibla bearing', async () => {
       global.fetch.mockResolvedValueOnce({
         ok: true,
