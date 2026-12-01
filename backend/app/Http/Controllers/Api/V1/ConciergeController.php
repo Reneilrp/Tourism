@@ -19,18 +19,25 @@ class ConciergeController extends Controller
         $validated = $request->validate([
             'prompt' => 'required|string|max:600',
             'days' => 'nullable|integer|min:1|max:5',
-            'vibe' => 'nullable|string|in:balanced,cultural,food,mosque',
+            'vibe' => 'nullable|string|in:balanced,cultural,food,mosque,shrine',
             'halal_strict' => 'nullable|boolean',
+            'persona' => 'nullable|string|in:halal_tourist,christian_pilgrim,foreign_tourist',
         ]);
 
         $prompt = trim($validated['prompt']);
         $days = (int) ($validated['days'] ?? 1);
         $vibe = $validated['vibe'] ?? 'balanced';
+        $persona = $validated['persona'] ?? 'halal_tourist';
         $halalStrict = (bool) ($validated['halal_strict'] ?? false);
 
         $pois = Poi::where('is_active', true)
-            ->when($halalStrict, function ($q) {
-                $q->whereIn('tier', ['tier1', 'tier2']);
+            ->when($halalStrict, function ($q) use ($persona) {
+                $q->where(function ($sub) use ($persona) {
+                    $sub->whereIn('tier', ['tier1', 'tier2']);
+                    if ($persona === 'christian_pilgrim') {
+                        $sub->orWhere('category', 'church');
+                    }
+                });
             })
             ->orderByDesc('rating')
             ->get([
@@ -68,24 +75,31 @@ class ConciergeController extends Controller
                 'rating' => $p->rating,
             ])->values()->toArray();
 
+            $personaGuidance = match ($persona) {
+                'christian_pilgrim' => 'The traveler is a Christian/Catholic pilgrim. Highlight Fort Pilar Marian Shrine (Our Lady of the Pillar) and Metropolitan Cathedral, aligning around Catholic Mass windows (06:00 AM, 12:15 PM, 05:30 PM) alongside Zamboanga heritage and dining.',
+                'foreign_tourist' => 'The traveler is a general/international heritage explorer. Curate a balanced Zamboanga cultural, culinary, and coastal landmarks trail without assuming specific religious prayer obligations.',
+                default => 'The traveler is a Muslim/Halal traveler. Align daytime schedules naturally around Islamic prayer windows (Dhuhr ~12:08, Asr ~15:20, Maghrib ~18:14) and highlight NCMF-certified/Muslim-owned dining and mosques.',
+            };
+
             $systemInstruction = implode("\n", [
-                'You are SafarGo AI, an expert Halal tourism & heritage concierge for Zamboanga City, Philippines.',
+                'You are SafarGo AI, an expert inclusive tourism & heritage concierge for Zamboanga City, Philippines.',
                 'Only recommend places from the provided POI catalog using exact poi_id and poi_name values.',
-                'Align daytime schedules naturally around prayer windows (Dhuhr ~12:08, Asr ~15:20, Maghrib ~18:14) when relevant.',
+                $personaGuidance,
                 'Return strictly valid JSON matching this schema:',
                 '{',
                 '  "title": "short engaging itinerary title",',
                 '  "summary": "2-sentence traveler overview",',
                 '  "recommended_package": { "package_code": "package_a|package_b|package_c", "reason": "1 sentence why" },',
                 '  "stops": [',
-                '    { "time": "09:00 AM", "prayer_note": "optional prayer/wudu note", "poi_id": "exact id", "poi_name": "exact name", "category": "worship|dining|cultural|market", "tier": "tier1|tier2|tier3|tier4", "tip": "1 short practical tip" }',
+                '    { "time": "09:00 AM", "prayer_note": "optional prayer/mass/heritage note", "poi_id": "exact id", "poi_name": "exact name", "category": "worship|church|dining|cultural|market", "tier": "tier1|tier2|tier3|tier4", "tip": "1 short practical tip" }',
                 '  ],',
-                '  "halal_assurance_note": "1 short Halal/prayer tip for Zamboanga"',
+                '  "halal_assurance_note": "1 short practical faith/cultural assurance tip for Zamboanga"',
                 '}',
             ]);
 
             $userContext = json_encode([
                 'traveler_request' => $prompt,
+                'traveler_persona' => $persona,
                 'days' => $days,
                 'vibe' => $vibe,
                 'halal_strict_only' => $halalStrict,
@@ -129,7 +143,7 @@ class ConciergeController extends Controller
         }
 
         // Grounded offline/demo fallback when GEMINI_API_KEY is unset or network is unavailable
-        $fallback = $this->buildGroundedFallback($pois, $prompt, $days, $vibe, $halalStrict);
+        $fallback = $this->buildGroundedFallback($pois, $prompt, $days, $vibe, $halalStrict, $persona);
 
         return response()->json([
             'success' => true,
@@ -139,24 +153,44 @@ class ConciergeController extends Controller
         ]);
     }
 
-    private function buildGroundedFallback($pois, string $prompt, int $days, string $vibe, bool $halalStrict): array
+    private function buildGroundedFallback($pois, string $prompt, int $days, string $vibe, bool $halalStrict, string $persona = 'halal_tourist'): array
     {
         $lower = strtolower($prompt);
         $preferFood = $vibe === 'food' || str_contains($lower, 'food') || str_contains($lower, 'eat') || str_contains($lower, 'satti') || str_contains($lower, 'seafood');
-        $preferMosque = $vibe === 'mosque' || str_contains($lower, 'mosque') || str_contains($lower, 'pray') || str_contains($lower, 'masjid');
+        $preferMosque = $vibe === 'mosque' || str_contains($lower, 'mosque') || str_contains($lower, 'masjid');
+        $preferShrine = $persona === 'christian_pilgrim' || $vibe === 'shrine' || str_contains($lower, 'church') || str_contains($lower, 'cathedral') || str_contains($lower, 'mass') || str_contains($lower, 'shrine');
         $preferCulture = $vibe === 'cultural' || str_contains($lower, 'fort') || str_contains($lower, 'history') || str_contains($lower, 'heritage');
 
         $dining = $pois->where('category', 'dining')->values();
         $worship = $pois->where('category', 'worship')->values();
+        $churches = $pois->where('category', 'church')->values();
         $cultural = $pois->whereIn('category', ['cultural', 'market'])->values();
 
-        $slots = [
-            ['time' => '08:30 AM', 'prayer_note' => 'Morning start after Fajr', 'pool' => $preferFood ? $dining : ($preferMosque ? $worship : $cultural)],
-            ['time' => '11:45 AM', 'prayer_note' => 'Dhuhr prayer window (12:08 PM)', 'pool' => $worship],
-            ['time' => '01:00 PM', 'prayer_note' => 'Post-Dhuhr Halal lunch', 'pool' => $dining],
-            ['time' => '03:15 PM', 'prayer_note' => 'Asr prayer stop (03:20 PM)', 'pool' => $preferCulture ? $cultural : $worship],
-            ['time' => '05:45 PM', 'prayer_note' => 'Maghrib & sunset dinner (06:14 PM)', 'pool' => $dining],
-        ];
+        if ($persona === 'christian_pilgrim' || $preferShrine) {
+            $slots = [
+                ['time' => '08:00 AM', 'prayer_note' => 'Morning Mass & Heritage Start', 'pool' => $churches->isNotEmpty() ? $churches : $cultural],
+                ['time' => '10:00 AM', 'prayer_note' => '17th-Century Heritage Walk', 'pool' => $cultural],
+                ['time' => '12:15 PM', 'prayer_note' => 'Midday Shrine Mass & Candle Prayer', 'pool' => $churches->isNotEmpty() ? $churches : $cultural],
+                ['time' => '01:30 PM', 'prayer_note' => 'Local Zamboanga Lunch', 'pool' => $dining],
+                ['time' => '05:30 PM', 'prayer_note' => 'Evening Novena / Sunset Walk', 'pool' => $churches->isNotEmpty() ? $churches : $dining],
+            ];
+        } elseif ($persona === 'foreign_tourist') {
+            $slots = [
+                ['time' => '09:00 AM', 'prayer_note' => 'Morning Heritage Landmark', 'pool' => $cultural],
+                ['time' => '11:00 AM', 'prayer_note' => 'Historic Coastal Architecture', 'pool' => $churches->merge($worship)],
+                ['time' => '12:30 PM', 'prayer_note' => 'Zamboanga Culinary Stop', 'pool' => $dining],
+                ['time' => '03:00 PM', 'prayer_note' => 'Local Craft & Souk Exploration', 'pool' => $cultural],
+                ['time' => '05:45 PM', 'prayer_note' => 'Sunset Waterfront Dinner', 'pool' => $dining],
+            ];
+        } else {
+            $slots = [
+                ['time' => '08:30 AM', 'prayer_note' => 'Morning start after Fajr', 'pool' => $preferFood ? $dining : ($preferMosque ? $worship : $cultural)],
+                ['time' => '11:45 AM', 'prayer_note' => 'Dhuhr prayer window (12:08 PM)', 'pool' => $worship],
+                ['time' => '01:00 PM', 'prayer_note' => 'Post-Dhuhr Halal lunch', 'pool' => $dining],
+                ['time' => '03:15 PM', 'prayer_note' => 'Asr prayer stop (03:20 PM)', 'pool' => $preferCulture ? $cultural : $worship],
+                ['time' => '05:45 PM', 'prayer_note' => 'Maghrib & sunset dinner (06:14 PM)', 'pool' => $dining],
+            ];
+        }
 
         $usedIds = [];
         $stops = [];
@@ -195,19 +229,34 @@ class ConciergeController extends Controller
             ? 'Ideal for multi-day exploration with private transfers and an accredited guide.'
             : 'Fits a flexible self-paced city circuit with prayer-time alerts.';
 
+        $title = match (true) {
+            $days > 1 => "{$days}-Day Zamboanga Interfaith & Heritage Trail",
+            $persona === 'christian_pilgrim' => 'Zamboanga Shrine & Mass Heritage Trail',
+            $persona === 'foreign_tourist' => 'Zamboanga Heritage & Culinary Day Trail',
+            default => 'Zamboanga Prayer-Aligned Day Trail',
+        };
+
+        $assuranceNote = match ($persona) {
+            'christian_pilgrim' => 'Includes Fort Pilar Marian Shrine (daily Masses 6:00 AM, 12:15 PM, 5:30 PM) and Metropolitan Cathedral alongside Zamboanga heritage & dining.',
+            'foreign_tourist' => 'Balanced cross-cultural route spanning historic Spanish-era fortresses, heritage mosques, and Zamboanga\'s signature coastal cuisine.',
+            default => 'All listed dining spots are NCMF-certified or Muslim-owned, and mosques include wudu & female prayer areas.',
+        };
+
         return [
-            'title' => $days > 1 ? "{$days}-Day Zamboanga Halal & Heritage Trail" : 'Zamboanga Prayer-Aligned Day Trail',
+            'title' => $title,
             'summary' => sprintf(
                 'Curated around "%s" with %s stops verified across downtown Zamboanga and coastal heritage districts.',
                 $prompt,
-                $halalStrict ? 'strict Tier 1–2 Halal' : 'Halal & Muslim-friendly'
+                $persona === 'christian_pilgrim'
+                    ? 'Catholic shrines, Mass windows, and heritage'
+                    : ($halalStrict ? 'strict Tier 1–2 Halal' : 'inclusive heritage & local dining')
             ),
             'recommended_package' => [
                 'package_code' => $packageCode,
                 'reason' => $packageReason,
             ],
             'stops' => $stops,
-            'halal_assurance_note' => 'All listed dining spots are NCMF-certified or Muslim-owned, and mosques include wudu & female prayer areas.',
+            'halal_assurance_note' => $assuranceNote,
         ];
     }
 }

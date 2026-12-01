@@ -49,6 +49,7 @@ export default function FavouritesScreen({ navigation }) {
           { id: 'all', label: 'All Saved' },
           { id: 'dining', label: 'Dining' },
           { id: 'worship', label: 'Mosques' },
+          { id: 'church', label: 'Shrines' },
           { id: 'cultural', label: 'Heritage' },
           { id: 'market', label: 'Markets' },
         ].map((tab) => {
@@ -92,10 +93,10 @@ export default function FavouritesScreen({ navigation }) {
             <TouchableOpacity
               style={styles.exploreBtn}
               activeOpacity={0.8}
-              onPress={() => navigation.navigate('Map')}
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Map' })}
             >
               <Ionicons name="compass-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.exploreBtnText}>Browse Halal Places</Text>
+              <Text style={styles.exploreBtnText}>Browse Places</Text>
             </TouchableOpacity>
           </View>
         }

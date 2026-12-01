@@ -3,10 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MOCK_POIS } from '../data/mockPOIs';
 import { calculateDistanceKm } from '../utils/qibla';
 
+const envApiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
+
 export const API_BASE_URL =
-  Platform.OS === 'android'
+  envApiBaseUrl ||
+  (Platform.OS === 'android'
     ? 'http://10.0.2.2:8000/api/v1'
-    : 'http://localhost:8000/api/v1';
+    : 'http://localhost:8000/api/v1');
+
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 
 const CACHE_KEYS = {
   OFFLINE_BUNDLE: '@safargo_offline_bundle_v2',
@@ -87,19 +92,11 @@ export async function getPOIs({
     const matchesRegion = region === 'all' || poi.region === region;
     const matchesSearch =
       search.trim() === '' ||
-      poi.name.toLowerCase().includes(search.toLowerCase()) ||
+      (poi.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (poi.cuisine && poi.cuisine.toLowerCase().includes(search.toLowerCase())) ||
-      poi.address.toLowerCase().includes(search.toLowerCase());
+      (poi.address || '').toLowerCase().includes(search.toLowerCase());
     return matchesCategory && matchesTier && matchesProvince && matchesRegion && matchesSearch;
   });
-}
-
-export async function getMaritimePorts() {
-  return [];
-}
-
-export async function getMaritimeRoutes() {
-  return [];
 }
 
 /**
@@ -304,6 +301,7 @@ export async function askGeminiConcierge({
   days = 1,
   vibe = 'balanced',
   halalStrict = false,
+  persona = 'halal_tourist',
 }) {
   try {
     const controller = new AbortController();
@@ -321,6 +319,7 @@ export async function askGeminiConcierge({
           days,
           vibe,
           halal_strict: halalStrict,
+          persona,
         }),
       });
       if (res.ok) {
@@ -336,16 +335,17 @@ export async function askGeminiConcierge({
     // Graceful grounded offline fallback
   }
 
-  return buildOfflineConciergePlan({ prompt, days, vibe, halalStrict });
+  return buildOfflineConciergePlan({ prompt, days, vibe, halalStrict, persona });
 }
 
-function buildOfflineConciergePlan({ prompt, days, vibe, halalStrict }) {
-  const pool = halalStrict
+function buildOfflineConciergePlan({ prompt, days, vibe, halalStrict, persona = 'halal_tourist' }) {
+  const pool = halalStrict && persona === 'halal_tourist'
     ? MOCK_POIS.filter((p) => p.tier === 'tier1' || p.tier === 'tier2')
     : MOCK_POIS;
 
   const dining = pool.filter((p) => p.category === 'dining');
   const worship = pool.filter((p) => p.category === 'worship');
+  const churches = pool.filter((p) => p.category === 'church');
   const cultural = pool.filter((p) => p.category === 'cultural' || p.category === 'market');
 
   const firstStop =
@@ -353,15 +353,34 @@ function buildOfflineConciergePlan({ prompt, days, vibe, halalStrict }) {
       ? dining[0]
       : vibe === 'mosque'
       ? worship[0]
+      : vibe === 'shrine'
+      ? churches[0] || cultural[0]
       : cultural[0] || worship[0];
 
-  const candidateStops = [
-    { time: '08:30 AM', prayer_note: 'Morning start after Fajr', poi: firstStop },
-    { time: '11:45 AM', prayer_note: 'Dhuhr prayer window (12:08 PM)', poi: worship[0] || pool[0] },
-    { time: '01:00 PM', prayer_note: 'Post-Dhuhr Halal lunch', poi: dining[0] || pool[1] },
-    { time: '03:15 PM', prayer_note: 'Asr prayer stop (03:20 PM)', poi: cultural[1] || worship[1] || pool[2] },
-    { time: '05:45 PM', prayer_note: 'Maghrib & sunset dinner (06:14 PM)', poi: dining[1] || dining[0] || pool[3] },
-  ];
+  const candidateStops =
+    persona === 'christian_pilgrim' || vibe === 'shrine'
+      ? [
+          { time: '08:00 AM', prayer_note: 'Morning Mass & Heritage Start', poi: churches[0] || cultural[0] },
+          { time: '10:00 AM', prayer_note: '17th-Century Heritage Walk', poi: cultural[0] || pool[0] },
+          { time: '12:15 PM', prayer_note: 'Midday Shrine Mass & Candle Prayer', poi: churches[1] || churches[0] || cultural[0] },
+          { time: '01:30 PM', prayer_note: 'Local Zamboanga Lunch', poi: dining[0] || pool[1] },
+          { time: '05:30 PM', prayer_note: 'Evening Novena / Sunset Walk', poi: dining[1] || dining[0] || pool[3] },
+        ]
+      : persona === 'foreign_tourist'
+      ? [
+          { time: '09:00 AM', prayer_note: 'Morning Heritage Landmark', poi: cultural[0] || firstStop },
+          { time: '11:00 AM', prayer_note: 'Historic Coastal Architecture', poi: churches[0] || worship[0] || pool[0] },
+          { time: '12:30 PM', prayer_note: 'Zamboanga Culinary Stop', poi: dining[0] || pool[1] },
+          { time: '03:00 PM', prayer_note: 'Local Craft & Souk Exploration', poi: cultural[1] || pool[2] },
+          { time: '05:45 PM', prayer_note: 'Sunset Waterfront Dinner', poi: dining[1] || dining[0] || pool[3] },
+        ]
+      : [
+          { time: '08:30 AM', prayer_note: 'Morning start after Fajr', poi: firstStop },
+          { time: '11:45 AM', prayer_note: 'Dhuhr prayer window (12:08 PM)', poi: worship[0] || pool[0] },
+          { time: '01:00 PM', prayer_note: 'Post-Dhuhr Halal lunch', poi: dining[0] || pool[1] },
+          { time: '03:15 PM', prayer_note: 'Asr prayer stop (03:20 PM)', poi: cultural[1] || worship[1] || pool[2] },
+          { time: '05:45 PM', prayer_note: 'Maghrib & sunset dinner (06:14 PM)', poi: dining[1] || dining[0] || pool[3] },
+        ];
 
   const seen = new Set();
   const stops = [];
@@ -379,23 +398,38 @@ function buildOfflineConciergePlan({ prompt, days, vibe, halalStrict }) {
     });
   }
 
+  const title =
+    days > 1
+      ? `${days}-Day Zamboanga Interfaith & Heritage Trail`
+      : persona === 'christian_pilgrim'
+      ? 'Zamboanga Shrine & Mass Heritage Trail'
+      : persona === 'foreign_tourist'
+      ? 'Zamboanga Heritage & Culinary Day Trail'
+      : 'Zamboanga Prayer-Aligned Day Trail';
+
+  const assuranceNote =
+    persona === 'christian_pilgrim'
+      ? 'Includes Fort Pilar Marian Shrine (daily Masses 6:00 AM, 12:15 PM, 5:30 PM) and Metropolitan Cathedral alongside Zamboanga heritage & dining.'
+      : persona === 'foreign_tourist'
+      ? 'Balanced cross-cultural route spanning Spanish-era fortresses, historic mosques, and Zamboanga coastal cuisine.'
+      : 'All recommended kitchens are Tier 1 NCMF-certified or Tier 2 Muslim-owned with nearby wudu facilities.';
+
   return {
     success: true,
     source: 'offline-grounded',
     model: 'gemini-2.5-flash',
     data: {
-      title: days > 1 ? `${days}-Day Zamboanga Halal & Heritage Trail` : 'Zamboanga Prayer-Aligned Day Trail',
-      summary: `Tailored around "${prompt}" using verified Zamboanga City landmarks, Halal kitchens, and prayer spaces.`,
+      title,
+      summary: `Tailored around "${prompt}" using verified Zamboanga City landmarks, worship spaces, and local kitchens.`,
       recommended_package: {
         package_code: days >= 2 ? 'package_a' : 'package_b',
         reason:
           days >= 2
             ? 'Best for multi-day travel with private AC van and accredited bilingual guide.'
-            : 'Ideal for a flexible day circuit with GPS guidance and prayer alerts.',
+            : 'Ideal for a flexible day circuit with GPS guidance and schedule alerts.',
       },
       stops,
-      halal_assurance_note:
-        'All recommended kitchens are Tier 1 NCMF-certified or Tier 2 Muslim-owned with nearby wudu facilities.',
+      halal_assurance_note: assuranceNote,
     },
   };
 }

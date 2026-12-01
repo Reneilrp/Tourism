@@ -28,20 +28,21 @@ const VIBES = [
   { id: 'balanced', label: 'Balanced', icon: 'sparkles-outline' },
   { id: 'food', label: 'Halal Food', icon: 'restaurant-outline' },
   { id: 'mosque', label: 'Mosques', icon: 'moon-outline' },
+  { id: 'shrine', label: 'Shrines', icon: 'flame-outline' },
   { id: 'cultural', label: 'Heritage', icon: 'compass-outline' },
 ];
 
 const DEFAULT_WELCOME = {
   id: 'welcome-bot',
   sender: 'bot',
-  text: 'Assalamu Alaikum! I am SafarGo AI, powered by Gemini. Ask me for Halal restaurants, nearby mosques, or a full prayer-aligned Zamboanga itinerary.',
+  text: 'Welcome! I am SafarGo AI, powered by Gemini. Ask me for Halal dining, historic mosques, Fort Pilar Marian Shrine & Mass times, or a tailored Zamboanga itinerary.',
   plan: null,
 };
 
 export default function ConciergeScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
-  const { allPOIs, addToRecent, nextPrayer } = useApp();
+  const { allPOIs, addToRecent, nextPrayer, nextMass, userPersona = 'halal_tourist' } = useApp();
 
   const incomingMessages = route?.params?.initialMessages;
   const incomingPrompt = route?.params?.initialPrompt;
@@ -54,8 +55,18 @@ export default function ConciergeScreen({ navigation, route }) {
   const [inputText, setInputText] = useState('');
   const [days, setDays] = useState(1);
   const [vibe, setVibe] = useState('balanced');
-  const [halalStrict, setHalalStrict] = useState(true);
+  const [halalStrict, setHalalStrict] = useState(userPersona === 'halal_tourist');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setHalalStrict(userPersona === 'halal_tourist');
+  }, [userPersona]);
+
+  useEffect(() => {
+    if (Array.isArray(incomingMessages) && incomingMessages.length > 0) {
+      setMessages(incomingMessages);
+    }
+  }, [incomingMessages]);
 
   useEffect(() => {
     if (incomingPrompt) {
@@ -89,6 +100,7 @@ export default function ConciergeScreen({ navigation, route }) {
         days,
         vibe,
         halalStrict,
+        persona: userPersona,
       });
 
       if (response?.data) {
@@ -109,13 +121,13 @@ export default function ConciergeScreen({ navigation, route }) {
 
   const handleOpenStop = (stop) => {
     const matched = (allPOIs || []).find(
-      (p) => p.id === stop.poi_id || p.name.toLowerCase() === (stop.poi_name || '').toLowerCase()
+      (p) => p.id === stop.poi_id || (p.name || '').toLowerCase() === (stop.poi_name || '').toLowerCase()
     );
     if (matched) {
       addToRecent(matched);
       navigation.navigate('PlaceDetail', { poiId: matched.id });
     } else {
-      navigation.navigate('MainTabs', { screen: 'Map' });
+      navigation.navigate('Map');
     }
   };
 
@@ -148,12 +160,28 @@ export default function ConciergeScreen({ navigation, route }) {
 
           <TouchableOpacity
             style={styles.prayerPill}
-            onPress={() => navigation.navigate('QiblaCompass')}
+            onPress={() => {
+              if (userPersona === 'christian_pilgrim') {
+                navigation.navigate('PlaceDetail', { poiId: 'poi-fort-pilar-shrine' });
+              } else {
+                navigation.navigate('QiblaCompass');
+              }
+            }}
             activeOpacity={0.85}
           >
-            <Ionicons name="moon" size={13} color={colors.ochre} />
+            <Ionicons
+              name={userPersona === 'christian_pilgrim' ? 'flame' : 'moon'}
+              size={13}
+              color={colors.ochre}
+            />
             <Text style={styles.prayerPillText}>
-              {nextPrayer ? `${nextPrayer.name} ${nextPrayer.time}` : 'Qibla'}
+              {userPersona === 'christian_pilgrim'
+                ? nextMass
+                  ? `Mass ${nextMass.time}`
+                  : 'Shrine 12:15'
+                : nextPrayer
+                ? `${nextPrayer.name} ${nextPrayer.time}`
+                : 'Qibla'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -264,7 +292,8 @@ export default function ConciergeScreen({ navigation, route }) {
                   </View>
 
                   {/* Grounded Itinerary Stop Cards */}
-                  {msg.plan?.stops?.map((stop, idx) => (
+                  {Array.isArray(msg.plan?.stops) &&
+                    msg.plan.stops.map((stop, idx) => (
                     <TouchableOpacity
                       key={`${stop.poi_id}-${idx}`}
                       style={styles.stopCard}
@@ -294,7 +323,7 @@ export default function ConciergeScreen({ navigation, route }) {
                     <TouchableOpacity
                       style={styles.packageBanner}
                       activeOpacity={0.88}
-                      onPress={() => navigation.navigate('MainTabs', { screen: 'Packages' })}
+                      onPress={() => navigation.navigate('Packages')}
                     >
                       <View style={{ flex: 1 }}>
                         <Text style={styles.packageBannerLabel}>RECOMMENDED PASS</Text>

@@ -33,6 +33,8 @@ export default function MapScreen({ navigation }) {
     userLocation,
     setUserLocation,
     nextPrayer,
+    nextMass,
+    userPersona,
     qiblaBearing,
     // Routing & Navigation
     activeRoute,
@@ -94,11 +96,37 @@ export default function MapScreen({ navigation }) {
             <TouchableOpacity
               style={styles.prayerHeaderPill}
               activeOpacity={0.8}
-              onPress={() => navigation.navigate('QiblaCompass')}
+              onPress={() => {
+                if (userPersona === 'christian_pilgrim') {
+                  navigation.navigate('PlaceDetail', { poiId: 'poi-fort-pilar-shrine' });
+                } else if (userPersona === 'foreign_tourist') {
+                  navigation.navigate('Profile');
+                } else {
+                  navigation.navigate('QiblaCompass');
+                }
+              }}
             >
-              <Ionicons name="moon" size={13} color={colors.accent} />
+              <Ionicons
+                name={
+                  userPersona === 'christian_pilgrim'
+                    ? 'flame'
+                    : userPersona === 'foreign_tourist'
+                    ? 'compass'
+                    : 'moon'
+                }
+                size={13}
+                color={colors.accent}
+              />
               <Text style={styles.prayerPillText}>
-                {nextPrayer ? `${nextPrayer.name} ${nextPrayer.time}` : 'Prayers'}
+                {userPersona === 'christian_pilgrim'
+                  ? nextMass
+                    ? `Mass ${nextMass.time}`
+                    : 'Mass 12:15'
+                  : userPersona === 'foreign_tourist'
+                  ? 'Heritage'
+                  : nextPrayer
+                  ? `${nextPrayer.name} ${nextPrayer.time}`
+                  : 'Prayers'}
               </Text>
             </TouchableOpacity>
 
@@ -344,6 +372,16 @@ export default function MapScreen({ navigation }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  style={[styles.quickPill, selectedCategory === 'church' && styles.quickPillActive]}
+                  onPress={() => setSelectedCategory(selectedCategory === 'church' ? 'all' : 'church')}
+                >
+                  <Ionicons name="flame" size={12} color={selectedCategory === 'church' ? '#FFFFFF' : colors.terracottaDark} />
+                  <Text style={[styles.quickPillText, selectedCategory === 'church' && styles.quickPillTextActive]}>
+                    Shrines
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={[styles.quickPill, selectedCategory === 'cultural' && styles.quickPillActive]}
                   onPress={() => setSelectedCategory(selectedCategory === 'cultural' ? 'all' : 'cultural')}
                 >
@@ -353,16 +391,29 @@ export default function MapScreen({ navigation }) {
                   </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.quickQiblaPill}
-                  activeOpacity={0.8}
-                  onPress={() => navigation.navigate('QiblaCompass')}
-                >
-                  <Ionicons name="compass" size={12} color={colors.tealDeep} />
-                  <Text style={styles.quickQiblaPillText}>
-                    Qibla {qiblaBearing ? `${Math.round(qiblaBearing)}°` : '291°'}
-                  </Text>
-                </TouchableOpacity>
+                {userPersona === 'christian_pilgrim' ? (
+                  <TouchableOpacity
+                    style={styles.quickQiblaPill}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('PlaceDetail', { poiId: 'poi-fort-pilar-shrine' })}
+                  >
+                    <Ionicons name="flame" size={12} color={colors.terracottaDark} />
+                    <Text style={styles.quickQiblaPillText}>
+                      Fort Pilar {nextMass ? nextMass.time : '12:15'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : userPersona !== 'foreign_tourist' ? (
+                  <TouchableOpacity
+                    style={styles.quickQiblaPill}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('QiblaCompass')}
+                  >
+                    <Ionicons name="compass" size={12} color={colors.tealDeep} />
+                    <Text style={styles.quickQiblaPillText}>
+                      Qibla {qiblaBearing ? `${Math.round(qiblaBearing)}°` : '291°'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </ScrollView>
             </View>
           )}
@@ -453,7 +504,7 @@ const styles = StyleSheet.create({
   prayerHeaderPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#074834',
+    backgroundColor: colors.tealDeep,
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 14,
@@ -552,7 +603,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -3,
     right: -3,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.terracottaDark,
     width: 16,
     height: 16,
     borderRadius: 8,
@@ -562,7 +613,7 @@ const styles = StyleSheet.create({
   filterBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#FFFFFF',
   },
   bottomThumbDock: {
     position: 'absolute',
@@ -664,7 +715,7 @@ const styles = StyleSheet.create({
     top: 10,
     left: 14,
     right: 14,
-    backgroundColor: '#074834',
+    backgroundColor: colors.tealDeep,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1.5,

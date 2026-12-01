@@ -41,7 +41,7 @@ async function checkEndpoint(name, url, validateFn) {
 }
 
 async function checkWebDevServer() {
-  process.stdout.write(`  ▶ Testing Web Admin Portal (Vite HTTP 5173)   `);
+  process.stdout.write(`  ▶ Testing SafarGo Web Portal (Vite HTTP 5173)   `);
   try {
     const res = await fetch(WEB_BASE);
     if (res.ok) {

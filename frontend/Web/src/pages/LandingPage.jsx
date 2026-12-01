@@ -26,8 +26,8 @@ import {
 
 const QUICK_AI_PROMPTS = [
   '1-day Halal seafood & historic mosques near downtown',
-  'Morning Satti breakfast, Fort Pilar & sunset prayer trail',
-  '2-day family itinerary with wheelchair-friendly mosques',
+  'Fort Pilar Marian Shrine Mass, cathedral & coastal lunch',
+  '2-day family itinerary with wheelchair-friendly worship spaces',
   'Kahawa Sug coffee, Yakan weaves & Muslim-owned spots',
 ];
 
@@ -44,6 +44,7 @@ export default function LandingPage({
   const [aiPrompt, setAiPrompt] = useState(QUICK_AI_PROMPTS[0]);
   const [aiDays, setAiDays] = useState(1);
   const [aiVibe, setAiVibe] = useState('balanced');
+  const [aiPersona, setAiPersona] = useState('halal_tourist');
   const [aiStrict, setAiStrict] = useState(true);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPlan, setAiPlan] = useState(null);
@@ -60,6 +61,7 @@ export default function LandingPage({
     notes: '',
   });
   const [bookingSuccess, setBookingSuccess] = useState(null);
+  const [bookingError, setBookingError] = useState('');
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
 
   const filteredPois = useMemo(() => {
@@ -232,6 +234,7 @@ export default function LandingPage({
         days: aiDays,
         vibe: aiVibe,
         halalStrict: aiStrict,
+        persona: aiPersona,
       });
       if (res?.data) {
         setAiPlan(res.data);
@@ -246,6 +249,7 @@ export default function LandingPage({
     e.preventDefault();
     if (!selectedBookingPkg) return;
     setIsBookingSubmitting(true);
+    setBookingError('');
     try {
       const res = await submitPackageBooking({
         package_code: selectedBookingPkg.package_code || selectedBookingPkg.id,
@@ -256,7 +260,13 @@ export default function LandingPage({
         travel_date: bookingForm.date,
         special_requests: bookingForm.notes,
       });
+      if (res?.success === false) {
+        setBookingError(res.message || 'Unable to confirm reservation. Please check your details.');
+        return;
+      }
       setBookingSuccess(res?.data?.booking_reference || 'SLW-2026-8849');
+    } catch {
+      setBookingError('Network error while submitting reservation. Please try again.');
     } finally {
       setIsBookingSubmitting(false);
     }
@@ -265,11 +275,12 @@ export default function LandingPage({
   const closeBookingModal = () => {
     setSelectedBookingPkg(null);
     setBookingSuccess(null);
+    setBookingError('');
     setBookingForm({ name: '', email: '', phone: '', pax: 2, date: '', notes: '' });
   };
 
   const tierLabel = (tier) => {
-    if (tier === 'tier1') return { text: 'Certified Halal', cls: 'bg-[#E6F5EF] text-[#1B7F5C] border-[#1B7F5C]/30' };
+    if (tier === 'tier1') return { text: 'Certified Halal', cls: 'bg-[#E6F5EF] text-[#146347] border-[#146347]/30' };
     if (tier === 'tier2') return { text: 'Muslim-Owned', cls: 'bg-[#E8F6F4] text-[#0D3B3E] border-[#2A9D8F]/30' };
     if (tier === 'tier3') return { text: 'Muslim-Friendly', cls: 'bg-[#FBECE7] text-[#B84322] border-[#D95D39]/30' };
     return { text: 'Plant / Seafood', cls: 'bg-sky-50 text-sky-800 border-sky-200' };
@@ -454,6 +465,7 @@ export default function LandingPage({
                 {[
                   { id: 'all', label: 'All Places' },
                   { id: 'worship', label: 'Mosques' },
+                  { id: 'church', label: 'Churches & Shrines' },
                   { id: 'dining', label: 'Halal Food' },
                   { id: 'cultural', label: 'Heritage' },
                   { id: 'market', label: 'Markets' },
@@ -598,6 +610,30 @@ export default function LandingPage({
                     ))}
                   </div>
 
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Traveler mode">
+                    {[
+                      { id: 'halal_tourist', label: 'Halal / Muslim' },
+                      { id: 'christian_pilgrim', label: 'Christian Pilgrim' },
+                      { id: 'foreign_tourist', label: 'Heritage Explorer' },
+                    ].map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setAiPersona(p.id);
+                          setAiStrict(p.id === 'halal_tourist');
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          aiPersona === p.id
+                            ? 'bg-[#E09F3E] text-[#082729]'
+                            : 'bg-white/10 text-[#D5E3E2] hover:bg-white/20'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex items-center gap-1.5">
                       {[1, 2, 3].map((d) => (
@@ -616,8 +652,8 @@ export default function LandingPage({
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {['balanced', 'food', 'mosque', 'cultural'].map((v) => (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {['balanced', 'food', 'mosque', 'shrine', 'cultural'].map((v) => (
                         <button
                           key={v}
                           type="button"
@@ -661,7 +697,7 @@ export default function LandingPage({
                 {aiPlan ? (
                   <div className="bg-[#FAF7F2] text-[#182026] rounded-3xl p-6 sm:p-8 border border-[#E6DFD3] space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-[#E6F5EF] text-[#1B7F5C]">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-[#E6F5EF] text-[#146347]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {aiMeta?.source === 'gemini-api' ? 'Live Gemini 2.5 Flash' : 'Verified Grounded Planner'}
                       </span>
@@ -680,7 +716,7 @@ export default function LandingPage({
                     </div>
 
                     <div className="space-y-3">
-                      {(aiPlan.stops || []).map((stop, idx) => (
+                      {(Array.isArray(aiPlan.stops) ? aiPlan.stops : []).map((stop, idx) => (
                         <div
                           key={`${stop.poi_id}-${idx}`}
                           className="p-4 rounded-2xl bg-white border border-[#E6DFD3] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -703,7 +739,7 @@ export default function LandingPage({
                     </div>
 
                     {aiPlan.halal_assurance_note && (
-                      <div className="p-3.5 rounded-xl bg-[#E6F5EF] text-[#1B7F5C] text-xs font-semibold flex items-start gap-2">
+                      <div className="p-3.5 rounded-xl bg-[#E6F5EF] text-[#146347] text-xs font-semibold flex items-start gap-2">
                         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>{aiPlan.halal_assurance_note}</span>
                       </div>
@@ -805,7 +841,7 @@ export default function LandingPage({
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#E6F5EF] text-[#1B7F5C]">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#E6F5EF] text-[#146347]">
                       {item.badge}
                     </span>
                     <span className="font-mono text-sm font-extrabold text-[#B84322] dark:text-[#E09F3E]">
@@ -1003,7 +1039,7 @@ export default function LandingPage({
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-[#E6DFD3] dark:border-[#1B4A4D] bg-[#F2ECE1]/60 dark:bg-[#082729] py-8">
+      <footer className="border-t border-[#E6DFD3] dark:border-[#1B4A4D] bg-[#F2ECE1]/60 dark:bg-[#082729] pt-8 pb-24 sm:pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#52606D] dark:text-slate-400">
           <div className="font-serif font-bold text-base text-[#0D3B3E] dark:text-white">
             Safar<span className="text-[#B84322] dark:text-[#E09F3E]">Go</span> • Zamboanga Tourist Edition
@@ -1015,7 +1051,7 @@ export default function LandingPage({
       {/* BOOKING MODAL */}
       {selectedBookingPkg && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title">
-          <div className="bg-[#FAF7F2] dark:bg-[#0D3B3E] text-[#182026] dark:text-white rounded-3xl max-w-lg w-full p-6 border border-[#E6DFD3] dark:border-[#1B4A4D] shadow-2xl">
+          <div className="bg-[#FAF7F2] dark:bg-[#0D3B3E] text-[#182026] dark:text-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 border border-[#E6DFD3] dark:border-[#1B4A4D] shadow-2xl">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B84322] dark:text-[#E09F3E]">
@@ -1050,9 +1086,15 @@ export default function LandingPage({
               </div>
             ) : (
               <form onSubmit={handleBookingSubmit} className="space-y-3">
+                {bookingError && (
+                  <div role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 px-3 py-2 text-xs font-semibold">
+                    {bookingError}
+                  </div>
+                )}
                 <div>
-                  <label className="block text-xs font-bold mb-1">Full Name</label>
+                  <label htmlFor="booking-name" className="block text-xs font-bold mb-1">Full Name</label>
                   <input
+                    id="booking-name"
                     required
                     type="text"
                     value={bookingForm.name}
@@ -1061,10 +1103,11 @@ export default function LandingPage({
                     className="w-full rounded-xl border border-[#E6DFD3] dark:border-white/20 bg-white dark:bg-[#082729] px-3 py-2.5 text-sm"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold mb-1">Email</label>
+                    <label htmlFor="booking-email" className="block text-xs font-bold mb-1">Email</label>
                     <input
+                      id="booking-email"
                       required
                       type="email"
                       value={bookingForm.email}
@@ -1074,8 +1117,9 @@ export default function LandingPage({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">Phone / WhatsApp</label>
+                    <label htmlFor="booking-phone" className="block text-xs font-bold mb-1">Phone / WhatsApp</label>
                     <input
+                      id="booking-phone"
                       required
                       type="tel"
                       value={bookingForm.phone}
@@ -1085,12 +1129,13 @@ export default function LandingPage({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold mb-1 inline-flex items-center gap-1">
+                    <label htmlFor="booking-pax" className="inline-flex items-center gap-1 text-xs font-bold mb-1">
                       <Users className="w-3.5 h-3.5" /> Guests
                     </label>
                     <input
+                      id="booking-pax"
                       type="number"
                       min={1}
                       max={20}
@@ -1100,10 +1145,12 @@ export default function LandingPage({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">Preferred Date</label>
+                    <label htmlFor="booking-date" className="block text-xs font-bold mb-1">Preferred Date</label>
                     <input
+                      id="booking-date"
                       required
                       type="date"
+                      min={new Date().toISOString().split('T')[0]}
                       value={bookingForm.date}
                       onChange={(e) => setBookingForm({ ...bookingForm, date: e.target.value })}
                       className="w-full rounded-xl border border-[#E6DFD3] dark:border-white/20 bg-white dark:bg-[#082729] px-3 py-2.5 text-sm"
@@ -1111,8 +1158,9 @@ export default function LandingPage({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">Dietary or Accessibility Notes</label>
+                  <label htmlFor="booking-notes" className="block text-xs font-bold mb-1">Dietary or Accessibility Notes</label>
                   <textarea
+                    id="booking-notes"
                     rows={2}
                     value={bookingForm.notes}
                     onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}

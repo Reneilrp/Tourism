@@ -10,7 +10,9 @@ let MapboxGL = null;
 if (Platform.OS !== 'web') {
   try {
     MapboxGL = require('@rnmapbox/maps').default;
-    MapboxGL.setAccessToken(MAPBOX_CONFIG.accessToken);
+    if (MAPBOX_CONFIG.accessToken) {
+      MapboxGL.setAccessToken(MAPBOX_CONFIG.accessToken);
+    }
   } catch (err) {
     console.warn('Native Mapbox module error:', err);
   }
@@ -189,24 +191,28 @@ export default function InteractiveMap({
             const isRouteDestination = activeRoute && activeRoute.destination?.id === poi.id;
 
             let categoryIcon = 'restaurant';
-            let pinBg = '#BF1F46'; // City Hall Crimson
-            let pinBorder = '#FFDEF6'; // Santa Cruz Pink Sand
+            let pinBg = colors.terracottaDark;
+            let pinBorder = colors.sandstone;
 
             const poiNameLower = (poi.name || '').toLowerCase();
             const poiCuisineLower = (poi.cuisine || '').toLowerCase();
 
             if (poi.category === 'worship') {
               categoryIcon = 'moon';
-              pinBg = '#0B6E4F'; // Mosque Emerald
-              pinBorder = '#FECB00'; // Vinta Sun Gold
+              pinBg = colors.jade;
+              pinBorder = colors.ochre;
+            } else if (poi.category === 'church') {
+              categoryIcon = 'flame';
+              pinBg = colors.terracottaDark;
+              pinBorder = colors.ochre;
             } else if (poi.category === 'market') {
               categoryIcon = 'cart';
-              pinBg = '#D97706'; // Saffron
-              pinBorder = '#FEF3C7';
+              pinBg = colors.ochre;
+              pinBorder = colors.canvas;
             } else if (poi.category === 'cultural') {
               categoryIcon = 'business'; // Fort Pilar / Museum
-              pinBg = '#433458'; // Midnight Indigo
-              pinBorder = '#FECB00';
+              pinBg = colors.tealDeep;
+              pinBorder = colors.ochre;
             } else if (
               poiNameLower.includes('beach') ||
               poiNameLower.includes('island') ||
@@ -216,8 +222,8 @@ export default function InteractiveMap({
               poiCuisineLower.includes('seafood')
             ) {
               categoryIcon = 'boat';
-              pinBg = '#0284C7'; // Sulu Aqua
-              pinBorder = '#69EBFE';
+              pinBg = colors.lagoon;
+              pinBorder = colors.canvas;
             }
 
             return (
@@ -255,7 +261,7 @@ export default function InteractiveMap({
                   />
                   {poi.isPromoted && !isRouteDestination && (
                     <View style={styles.pinStarBadge}>
-                      <Ionicons name="star" size={7} color="#433458" />
+                      <Ionicons name="star" size={7} color={colors.tealDark} />
                     </View>
                   )}
                 </View>
@@ -273,7 +279,7 @@ export default function InteractiveMap({
             onPress={handleZoomIn}
             accessibilityLabel="Zoom In"
           >
-            <Ionicons name="add" size={20} color="#433458" />
+            <Ionicons name="add" size={20} color={colors.tealDeep} />
           </TouchableOpacity>
 
           <View style={styles.stackDivider} />
@@ -285,7 +291,7 @@ export default function InteractiveMap({
             onPress={handleZoomOut}
             accessibilityLabel="Zoom Out"
           >
-            <Ionicons name="remove" size={20} color="#433458" />
+            <Ionicons name="remove" size={20} color={colors.tealDeep} />
           </TouchableOpacity>
 
           <View style={styles.stackDivider} />
@@ -309,7 +315,7 @@ export default function InteractiveMap({
             onPress={handleRecenter}
             accessibilityLabel="Re-center to my location"
           >
-            <Ionicons name="locate" size={18} color="#BF1F46" />
+            <Ionicons name="locate" size={18} color={colors.terracottaDark} />
           </TouchableOpacity>
 
           <View style={styles.stackDivider} />
@@ -363,7 +369,7 @@ export default function InteractiveMap({
           onPress={handleZoomIn}
           accessibilityLabel="Zoom In"
         >
-          <Ionicons name="add" size={20} color="#433458" />
+          <Ionicons name="add" size={20} color={colors.tealDeep} />
         </TouchableOpacity>
 
         <View style={styles.stackDivider} />
@@ -374,7 +380,7 @@ export default function InteractiveMap({
           onPress={handleZoomOut}
           accessibilityLabel="Zoom Out"
         >
-          <Ionicons name="remove" size={20} color="#433458" />
+          <Ionicons name="remove" size={20} color={colors.tealDeep} />
         </TouchableOpacity>
 
         <View style={styles.stackDivider} />
@@ -396,7 +402,7 @@ export default function InteractiveMap({
           onPress={handleRecenter}
           accessibilityLabel="Re-center location"
         >
-          <Ionicons name="locate" size={18} color="#BF1F46" />
+          <Ionicons name="locate" size={18} color={colors.terracottaDark} />
         </TouchableOpacity>
 
         <View style={styles.stackDivider} />
@@ -491,51 +497,51 @@ const styles = StyleSheet.create({
   },
   floatingRightStack: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 84,
     right: 14,
-    width: 38,
+    width: 40,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#FFDEF6',
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
-    shadowColor: '#F8CCDE',
+    shadowColor: colors.shadowColor,
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 5,
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
     elevation: 5,
     zIndex: 30,
     overflow: 'hidden',
   },
   floatingRightStackWithSheet: {
-    bottom: 275,
+    bottom: 280,
   },
   floatingStackTopBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingStackMiddleBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingStackBottomBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stackDivider: {
     width: 24,
     height: 1,
-    backgroundColor: '#FFDEF6',
+    backgroundColor: colors.border,
   },
   mapControls: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 84,
     right: 14,
     flexDirection: 'column',
     alignItems: 'flex-end',
@@ -543,17 +549,17 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   mapControlBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#F8CCDE',
+    shadowColor: colors.shadowColor,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.14,
     shadowRadius: 3,
     elevation: 4,
   },
@@ -578,7 +584,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#074834',
+    backgroundColor: colors.tealDeep,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,

@@ -20,6 +20,7 @@ import { formatDistance } from '../utils/qibla';
 import HalalBadge from '../components/HalalBadge';
 import { useApp } from '../context/AppContext';
 import { postReview } from '../services/api';
+import { resolvePoiImage } from '../utils/imageSource';
 
 export default function PlaceDetailScreen({ route, navigation }) {
   const { poiId } = route.params || {};
@@ -42,10 +43,10 @@ export default function PlaceDetailScreen({ route, navigation }) {
   const [verifiedFemaleSec, setVerifiedFemaleSec] = useState(true);
 
   useEffect(() => {
-    if (poi?.reviews && Array.isArray(poi.reviews) && poi.reviews.length > 0) {
+    if (Array.isArray(poi?.reviews)) {
       setReviews(poi.reviews);
     }
-  }, [poi?.reviews]);
+  }, [poi?.id, poi?.reviews]);
 
   if (!poi) {
     return (
@@ -63,7 +64,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Check out ${poi.name} on SafarGo Halal Tourism App! ${poi.cuisine} (${tierInfo.label}) at ${poi.address}`,
+        message: `Check out ${poi.name} on SafarGo Zamboanga Travel Guide! ${poi.cuisine} (${tierInfo.label}) at ${poi.address}`,
       });
     } catch {
       // Ignored
@@ -146,7 +147,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
       >
         {/* Hero Image & Top Navigation Bar */}
         <View style={styles.heroContainer}>
-          <Image source={{ uri: poi.image }} style={styles.heroImage} resizeMode="cover" />
+          <Image source={resolvePoiImage(poi.image)} style={styles.heroImage} resizeMode="cover" />
           <SafeAreaView style={styles.heroOverlay} edges={['top']}>
             <TouchableOpacity
               style={styles.circleBtn}
@@ -336,7 +337,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
               )}
               {poi.hasPrayerRoom !== false && (
                 <View style={styles.metricItem}>
-                  <Ionicons name="people" size={12} color="#BF1F46" />
+                  <Ionicons name="people" size={12} color={colors.terracottaDark} />
                   <Text style={styles.metricItemText}>Musalla Validated</Text>
                 </View>
               )}
@@ -453,7 +454,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
                       )}
                       {rev.verifiedFemaleArea && (
                         <View style={styles.verifiedFemalePill}>
-                          <Ionicons name="people" size={10} color="#BF1F46" />
+                          <Ionicons name="people" size={10} color={colors.terracottaDark} />
                           <Text style={styles.verifiedFemaleText}>Musalla</Text>
                         </View>
                       )}
@@ -499,7 +500,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
                     activeOpacity={0.8}
                     onPress={() => setShowAllReviewsModal(true)}
                   >
-                    <Ionicons name="expand-outline" size={14} color="#433458" />
+                    <Ionicons name="expand-outline" size={14} color={colors.tealDeep} />
                     <Text style={styles.focusReviewsBtnText}>
                       Focus Screen to All Reviews ({reviews.length}) &rarr;
                     </Text>
@@ -612,7 +613,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
               <Ionicons
                 name="people"
                 size={11}
-                color={modalFilter === 'female' ? '#FFFFFF' : '#BF1F46'}
+                color={modalFilter === 'female' ? '#FFFFFF' : colors.terracottaDark}
               />
               <Text
                 style={[
@@ -685,7 +686,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
                   )}
                   {rev.verifiedFemaleArea && (
                     <View style={styles.verifiedFemalePill}>
-                      <Ionicons name="people" size={10} color="#BF1F46" />
+                      <Ionicons name="people" size={10} color={colors.terracottaDark} />
                       <Text style={styles.verifiedFemaleText}>Musalla Verified</Text>
                     </View>
                   )}
@@ -1174,17 +1175,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   reviewCountBadge: {
-    backgroundColor: '#FFDEF6',
+    backgroundColor: colors.border,
     paddingHorizontal: 7,
     paddingVertical: 1.5,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#F8CCDE',
+    borderColor: colors.border,
   },
   reviewCountBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   communityScoreSub: {
     fontSize: 11,
@@ -1195,9 +1196,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1212,7 +1213,7 @@ const styles = StyleSheet.create({
   metricItemText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   reviewVerificationRow: {
     flexDirection: 'row',
@@ -1257,17 +1258,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
   },
   verifiedFemaleText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#BF1F46',
+    color: colors.terracottaDark,
   },
   emptyReviewBox: {
     backgroundColor: colors.surface,
@@ -1312,9 +1313,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     borderWidth: 1.5,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingVertical: 10,
     borderRadius: 10,
   },
@@ -1330,19 +1331,19 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingVertical: 9,
     borderRadius: 10,
   },
   focusReviewsBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   // Modal Focus View Styles
   focusModalContainer: {
     flex: 1,
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
   },
   focusModalHeader: {
     flexDirection: 'row',
@@ -1352,7 +1353,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#FFDEF6',
+    borderBottomColor: colors.border,
   },
   focusModalHeaderTitleCol: {
     flex: 1,
@@ -1384,7 +1385,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1397,7 +1398,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     gap: 14,
   },
   focusScoreCol: {
@@ -1407,7 +1408,7 @@ const styles = StyleSheet.create({
   focusScoreNumber: {
     fontSize: 26,
     fontWeight: '900',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   focusScoreStarsRow: {
     flexDirection: 'row',
@@ -1421,7 +1422,7 @@ const styles = StyleSheet.create({
   focusDivider: {
     width: 1,
     height: 44,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceElevated,
   },
   focusStatsCol: {
     flex: 1,
@@ -1430,7 +1431,7 @@ const styles = StyleSheet.create({
   focusStatItem: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   focusFilterPillsRow: {
     flexDirection: 'row',
@@ -1444,19 +1445,19 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
   },
   focusFilterPillActive: {
-    backgroundColor: '#433458',
-    borderColor: '#433458',
+    backgroundColor: colors.tealDeep,
+    borderColor: colors.tealDeep,
   },
   focusFilterPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   focusFilterPillTextActive: {
     color: '#FECB00',
@@ -1471,8 +1472,8 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#FFDEF6',
-    shadowColor: '#F8CCDE',
+    borderColor: colors.border,
+    shadowColor: colors.border,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.15,
     shadowRadius: 3,
@@ -1480,7 +1481,7 @@ const styles = StyleSheet.create({
   },
   focusReviewComment: {
     fontSize: 12,
-    color: '#433458',
+    color: colors.tealDeep,
     lineHeight: 18,
   },
   focusModalFooter: {
@@ -1490,7 +1491,7 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#FFDEF6',
+    borderTopColor: colors.border,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },

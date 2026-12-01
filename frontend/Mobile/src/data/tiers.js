@@ -53,6 +53,7 @@ export const POI_CATEGORIES = [
   { id: 'all', label: 'All Places', icon: 'apps-outline' },
   { id: 'dining', label: 'Food & Dining', icon: 'restaurant-outline' },
   { id: 'worship', label: 'Mosques & Prayer', icon: 'moon-outline' },
+  { id: 'church', label: 'Churches & Shrines', icon: 'flame-outline' },
   { id: 'cultural', label: 'Cultural & Heritage', icon: 'compass-outline' },
   { id: 'market', label: 'Markets & Grocers', icon: 'cart-outline' },
   { id: 'packages', label: 'Tour Packages', icon: 'map-outline' },

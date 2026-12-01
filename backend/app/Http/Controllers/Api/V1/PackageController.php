@@ -48,44 +48,7 @@ class PackageController extends Controller
     }
 
     /**
-     * Update an existing tour package (Price, Inclusions, Badge, etc.) from Web Admin.
-     */
-    public function update(Request $request, string $id): JsonResponse
-    {
-        $package = TourPackage::where('id', $id)
-            ->orWhere('package_code', $id)
-            ->first();
-
-        if (!$package) {
-            return response()->json(['success' => false, 'message' => 'Package not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'title' => 'nullable|string|max:255',
-            'tagline' => 'nullable|string|max:500',
-            'badge' => 'nullable|string|max:100',
-            'price_php' => 'nullable|numeric|min:0',
-            'price_unit' => 'nullable|string|max:100',
-            'duration' => 'nullable|string|max:100',
-            'inclusions' => 'nullable|array',
-            'ideal_for' => 'nullable|string|max:500',
-            'is_active' => 'nullable|boolean',
-            'is_prayer_aligned' => 'nullable|boolean',
-            'inclusions_matrix' => 'nullable|array',
-            'prayer_itinerary' => 'nullable|array',
-        ]);
-
-        $package->update($validated);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Tour package updated successfully and synchronized to Mobile.',
-            'data' => $package->fresh(),
-        ]);
-    }
-
-    /**
-     * Submit a tourist booking inquiry from Mobile App.
+     * Submit a tourist booking inquiry from Web or Mobile App.
      */
     public function inquire(Request $request): JsonResponse
     {
@@ -103,7 +66,7 @@ class PackageController extends Controller
             'user_email' => 'required|email|max:255',
             'user_phone' => 'required|string|max:50',
             'user_nationality' => 'nullable|string|max:100',
-            'user_role' => 'nullable|string|in:foreign_tourist,halal_tourist,local_traveler,tour_guide',
+            'user_role' => 'nullable|string|in:foreign_tourist,halal_tourist,christian_pilgrim,local_traveler,tour_guide',
             'pax_count' => 'nullable|integer|min:1|max:50',
             'travel_date' => 'nullable|string',
             'currency_preference' => 'nullable|string|in:PHP,MYR,USD',
@@ -172,7 +135,7 @@ class PackageController extends Controller
             'user_role' => $validated['user_role'] ?? 'halal_tourist',
             'pax_count' => $pax,
             'tourist_roster' => $roster,
-            'travel_date' => $validated['travel_date'] ? date('Y-m-d', strtotime($validated['travel_date'])) : now()->addDays(3)->toDateString(),
+            'travel_date' => ! empty($validated['travel_date']) ? date('Y-m-d', strtotime($validated['travel_date'])) : now()->addDays(3)->toDateString(),
             'currency_preference' => $validated['currency_preference'] ?? 'PHP',
             'payment_channel' => $channel,
             'payment_status' => $isPaid ? 'paid' : ($channel === 'landbank_official' ? 'pending_verification' : 'unpaid'),
@@ -190,7 +153,7 @@ class PackageController extends Controller
             'status' => $status,
             'admin_notes' => $autoConfirmed
                 ? "Auto-confirmed via simulated online payment gateway ({$channel}) with zero cash policy."
-                : 'Submitted from Hermosa-Tourism. Awaiting payment verification.',
+                : 'Submitted from SafarGo. Awaiting payment verification.',
         ]);
 
         return response()->json([
@@ -237,7 +200,7 @@ class PackageController extends Controller
         ]);
 
         $channel = $validated['payment_channel'];
-        $base = (float) ($booking->base_price > 0 ? $booking->base_price : ($booking->package->price_php * $booking->pax_count));
+        $base = (float) ($booking->base_price > 0 ? $booking->base_price : (($booking->package?->price_php ?? 0) * $booking->pax_count));
 
         if ($channel === 'landbank_official') {
             $booking->update([
@@ -328,14 +291,14 @@ class PackageController extends Controller
         $voucherData = [
             'voucher_code' => $booking->voucher_code ?: ('VOUCH-' . $booking->booking_reference),
             'booking_reference' => $booking->booking_reference,
-            'qr_code_payload' => "HERMOSA-TOURISM://VERIFY/{$booking->booking_reference}/" . substr(sha1($booking->booking_reference . 'HERMOSA-2026'), 0, 10),
+            'qr_code_payload' => "SAFARGO://VERIFY/{$booking->booking_reference}/" . substr(sha1($booking->booking_reference . 'SAFARGO-2026'), 0, 10),
             'status' => $booking->status,
             'payment_status' => $booking->payment_status,
             'payment_channel' => $booking->payment_channel,
             'payment_reference' => $booking->payment_reference,
             'auto_confirmed' => (bool) $booking->auto_confirmed,
             'issued_at' => $booking->paid_at ?: $booking->updated_at,
-            'package_title' => $booking->package?->title ?: 'Hermosa Heritage Expedition',
+            'package_title' => $booking->package?->title ?: 'SafarGo Heritage Expedition',
             'package_code' => $booking->package?->code_label ?: 'PACKAGE',
             'travel_date' => $booking->travel_date,
             'assembly_time' => $departureTime,
@@ -367,82 +330,6 @@ class PackageController extends Controller
         return response()->json([
             'success' => true,
             'data' => $voucherData,
-        ]);
-    }
-
-    /**
-     * Get booking inquiries for Web Admin dashboard.
-     */
-    public function bookings(Request $request): JsonResponse
-    {
-        $query = PackageBooking::with(['package', 'assignedGuide'])->orderBy('created_at', 'desc');
-
-        if ($request->has('status') && $request->status !== 'all') {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('search') && !empty($request->search)) {
-            $q = $request->search;
-            $query->where(function ($sub) use ($q) {
-                $sub->where('user_name', 'like', "%{$q}%")
-                    ->orWhere('booking_reference', 'like', "%{$q}%")
-                    ->orWhere('user_email', 'like', "%{$q}%")
-                    ->orWhere('user_nationality', 'like', "%{$q}%");
-            });
-        }
-
-        $bookings = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'count' => $bookings->count(),
-            'data' => $bookings,
-        ]);
-    }
-
-    /**
-     * Update booking status & guide assignment by Tourism Officer.
-     */
-    public function updateBookingStatus(Request $request, int $id): JsonResponse
-    {
-        $booking = PackageBooking::findOrFail($id);
-
-        $validated = $request->validate([
-            'status' => 'nullable|string|in:pending,confirmed,completed,cancelled',
-            'assigned_guide_id' => 'nullable|exists:tour_guides,id',
-            'admin_notes' => 'nullable|string|max:500',
-        ]);
-
-        if (isset($validated['status'])) {
-            $booking->status = $validated['status'];
-        }
-        if (array_key_exists('assigned_guide_id', $validated)) {
-            $booking->assigned_guide_id = $validated['assigned_guide_id'];
-        }
-        if (isset($validated['admin_notes'])) {
-            $booking->admin_notes = $validated['admin_notes'];
-        }
-
-        $booking->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Booking updated successfully',
-            'data' => $booking->load(['package', 'assignedGuide']),
-        ]);
-    }
-
-    /**
-     * Get accredited tour guides roster.
-     */
-    public function guides(): JsonResponse
-    {
-        $guides = TourGuide::orderBy('rating', 'desc')->get();
-
-        return response()->json([
-            'success' => true,
-            'count' => $guides->count(),
-            'data' => $guides,
         ]);
     }
 }

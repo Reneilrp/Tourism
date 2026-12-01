@@ -1,5 +1,5 @@
 /**
- * Multi-Language Localization Dictionaries for Hermosa-Tourism Mobile
+ * Multi-Language Localization Dictionaries for SafarGo Mobile
  * Languages:
  * - English (en) - Default
  * - Bahasa Melayu / Bahasa Indonesia (ms) - For BIMP-EAGA tourists (Malaysia, Indonesia, Brunei)
@@ -8,8 +8,8 @@
 
 export const TRANSLATIONS = {
   en: {
-    appName: 'VintaGo',
-    tagline: 'Halal Tourism & Maritime Navigation',
+    appName: 'SafarGo',
+    tagline: 'Halal Tourism & Heritage Guide',
     searchPlaceholder: 'Search halal food, mosques, places...',
     allPlaces: 'All Places',
     foodDining: 'Food & Dining',
@@ -36,7 +36,7 @@ export const TRANSLATIONS = {
     coastGuard: 'Coast Guard 24/7',
   },
   ms: {
-    appName: 'VintaGo (Pelancongan)',
+    appName: 'SafarGo (Pelancongan)',
     tagline: 'Pelancongan Halal & Navigasi Maritim',
     searchPlaceholder: 'Cari makanan halal, masjid, tempat...',
     allPlaces: 'Semua Tempat',

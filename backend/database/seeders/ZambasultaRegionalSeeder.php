@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Amenity;
 use App\Models\HalalCertificate;
-use App\Models\MsmeApplication;
 use App\Models\Poi;
 use App\Models\Review;
 use Illuminate\Database\Seeder;
@@ -362,54 +361,5 @@ class ZambasultaRegionalSeeder extends Seeder
             ]
         );
         $ipilMasjid->amenities()->syncWithoutDetaching([$amenities['wudu_area']->id, $amenities['female_section']->id, $amenities['parking']->id]);
-
-        // -------------------------------------------------------------
-        // 2. SAMPLE MSME SELF-DECLARATION APPLICATIONS
-        // -------------------------------------------------------------
-        MsmeApplication::updateOrCreate(
-            ['application_number' => 'MSME-2026-001'],
-            [
-                'business_name' => 'Al-Mubarak Satti & Tausug Native Grill',
-                'owner_name' => 'Ustadz Ibrahim Sali',
-                'contact_phone' => '+63 917 112 3344',
-                'email' => 'almubarak.satti@gmail.com',
-                'region' => 'BARMM',
-                'province' => 'Basilan',
-                'city_municipality' => 'Isabela City',
-                'address' => 'Barangay Sunrise, Isabela City, Basilan',
-                'category' => 'dining',
-                'target_tier' => 'tier2',
-                'cuisine_specialty' => 'Tausug Satti & Charcoal Grilled Chicken Skewers',
-                'meat_supplier_name' => 'Basilan Islamic Abattoir & Halal Meat Cooperative',
-                'strictly_no_pork_alcohol' => true,
-                'has_prayer_corner' => true,
-                'kitchen_practices_description' => '100% Muslim-owned and operated kitchen. All chicken and beef sourced exclusively from accredited Halal meat suppliers with daily slaughter certificates. Cookware and utensils strictly segregated from non-Halal ingredients. No alcohol permitted anywhere on premises.',
-                'status' => 'pending',
-                'admin_notes' => 'Awaiting field inspector verification for Tier 2 Muslim-Owned badge.',
-            ]
-        );
-
-        MsmeApplication::updateOrCreate(
-            ['application_number' => 'MSME-2026-002'],
-            [
-                'business_name' => 'Simunul Island Buko & Fresh Seafood Rest Stop',
-                'owner_name' => 'Hadja Fatima Abubakar',
-                'contact_phone' => '+63 920 887 6655',
-                'email' => 'fatima.simunul@yahoo.com',
-                'region' => 'BARMM',
-                'province' => 'Tawi-Tawi',
-                'city_municipality' => 'Simunul',
-                'address' => 'Near Sheik Makhdum Mosque, Tubig Indangan, Simunul, Tawi-Tawi',
-                'category' => 'dining',
-                'target_tier' => 'tier2',
-                'cuisine_specialty' => 'Fresh Catch Seafood, Grilled Tuna & Cassava Cakes',
-                'meat_supplier_name' => 'Local Simunul Fishermen Association (Fresh Marine Catch)',
-                'strictly_no_pork_alcohol' => true,
-                'has_prayer_corner' => true,
-                'kitchen_practices_description' => 'Operates adjacent to the historic Sheik Makhdum Mosque. Serves freshly harvested sea produce and plant-based traditional cakes with zero animal fats or non-Halal seasonings.',
-                'status' => 'approved',
-                'admin_notes' => 'Approved as Tier 2 Muslim-Owned Food Provider following Islamic community leader endorsement.',
-            ]
-        );
     }
 }

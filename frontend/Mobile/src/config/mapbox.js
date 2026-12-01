@@ -1,12 +1,10 @@
 /**
- * Mapbox Configuration for Hermosa Tourism (Zamboanga City, Philippines)
+ * Mapbox Configuration for SafarGo (Zamboanga City, Philippines)
  * Uses EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN from .env
  */
 
 export const MAPBOX_CONFIG = {
-  accessToken:
-    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ||
-    '',
+  accessToken: process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN || '',
   defaultStyle: 'mapbox://styles/mapbox/outdoors-v12',
   streetsStyle: 'mapbox://styles/mapbox/streets-v12',
   satelliteStyle: 'mapbox://styles/mapbox/satellite-streets-v12',

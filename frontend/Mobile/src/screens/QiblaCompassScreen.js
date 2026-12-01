@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 92,
   },
   compassSection: {
     alignItems: 'center',
@@ -356,9 +356,9 @@ const styles = StyleSheet.create({
     width: 230,
     height: 230,
     borderRadius: 115,
-    backgroundColor: '#074834',
+    backgroundColor: colors.tealDeep,
     borderWidth: 6,
-    borderColor: '#0B6E4F',
+    borderColor: colors.jade,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',

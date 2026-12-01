@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { formatDistance } from '../utils/qibla';
 import HalalBadge from './HalalBadge';
+import { resolvePoiImage } from '../utils/imageSource';
 
 const { width } = Dimensions.get('window');
 
@@ -178,7 +179,7 @@ export default function MapExplorerTray({
               activeOpacity={0.9}
               onPress={() => onSelectPOI(poi)}
             >
-              <Image source={{ uri: poi.image }} style={styles.cardImage} />
+              <Image source={resolvePoiImage(poi.image)} style={styles.cardImage} />
 
               <View style={styles.cardContent}>
                 <View style={styles.cardTopRow}>
@@ -249,7 +250,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingTop: 10,
     paddingBottom: 10,
-    shadowColor: '#433458',
+    shadowColor: colors.shadowColor,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
     shadowRadius: 12,
@@ -289,7 +290,7 @@ const styles = StyleSheet.create({
   expandText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   headerRow: {
     flexDirection: 'row',
@@ -347,22 +348,22 @@ const styles = StyleSheet.create({
   needPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     gap: 5,
   },
   needPillActive: {
-    backgroundColor: '#433458',
-    borderColor: '#BF1F46',
+    backgroundColor: colors.tealDeep,
+    borderColor: colors.tealDeep,
   },
   needPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   needPillTextActive: {
     color: '#FECB00',
@@ -375,10 +376,10 @@ const styles = StyleSheet.create({
     width: 238,
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#FFDEF6',
+    borderWidth: 1,
+    borderColor: colors.border,
     overflow: 'hidden',
-    shadowColor: '#F8CCDE',
+    shadowColor: colors.shadowColor,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
   poiName: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
     marginBottom: 2,
   },
   poiAddress: {

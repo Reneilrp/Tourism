@@ -6,6 +6,7 @@ import {
   calculateQiblaBearing,
   fetchPrayerTimes,
   getNextPrayer,
+  getNextMassWindow,
 } from '../utils/qibla';
 import { fetchMapboxRoute } from '../services/directionsService';
 import { getPOIs, syncOfflineBundle } from '../services/api';
@@ -44,6 +45,7 @@ export function AppProvider({ children }) {
   const [selectedPOI, setSelectedPOI] = useState(null);
   const [prayerTimes, setPrayerTimes] = useState(null);
   const [nextPrayer, setNextPrayer] = useState(null);
+  const [nextMass, setNextMass] = useState(() => getNextMassWindow());
   const [qiblaBearing, setQiblaBearing] = useState(289.4);
   const [isLoading, setIsLoading] = useState(true);
   const [networkQuality, setNetworkQuality] = useState({
@@ -92,7 +94,11 @@ export function AppProvider({ children }) {
           AsyncStorage.getItem(STORAGE_KEYS.CURRENCY),
         ]);
 
-        if (savedPersona === 'halal_tourist' || savedPersona === 'foreign_tourist') {
+        if (
+          savedPersona === 'halal_tourist' ||
+          savedPersona === 'christian_pilgrim' ||
+          savedPersona === 'foreign_tourist'
+        ) {
           setUserPersonaState(savedPersona);
         }
 
@@ -149,6 +155,7 @@ export function AppProvider({ children }) {
       const times = await fetchPrayerTimes(activeLat, activeLng);
       setPrayerTimes(times);
       setNextPrayer(getNextPrayer(times));
+      setNextMass(getNextMassWindow());
     }
 
     loadPrayers();
@@ -213,7 +220,8 @@ export function AppProvider({ children }) {
   };
 
   const setUserPersona = (persona) => {
-    const normalized = persona === 'foreign_tourist' ? 'foreign_tourist' : 'halal_tourist';
+    const allowed = ['halal_tourist', 'christian_pilgrim', 'foreign_tourist'];
+    const normalized = allowed.includes(persona) ? persona : 'halal_tourist';
     setUserPersonaState(normalized);
     AsyncStorage.setItem(STORAGE_KEYS.USER_PERSONA, normalized).catch(console.warn);
   };
@@ -224,6 +232,10 @@ export function AppProvider({ children }) {
   };
 
   const loginUser = (userCredentials = {}) => {
+    const selectedPersona = userCredentials.persona || userPersona;
+    if (userCredentials.persona) {
+      setUserPersona(userCredentials.persona);
+    }
     const user = {
       id: 'user-001',
       fullName: userCredentials.fullName || 'Ahmad bin Abdullah',
@@ -231,6 +243,7 @@ export function AppProvider({ children }) {
       nationality: userCredentials.nationality || 'Malaysia / BIMP-EAGA',
       phoneNumber: userCredentials.phoneNumber || '+60 12 345 6789',
       role: 'tourist',
+      persona: selectedPersona,
       touristPassId: 'SLW-ZAM-8849-PH',
     };
     setCurrentUser(user);
@@ -244,6 +257,10 @@ export function AppProvider({ children }) {
   };
 
   const registerUser = (userData = {}) => {
+    const selectedPersona = userData.persona || userPersona;
+    if (userData.persona) {
+      setUserPersona(userData.persona);
+    }
     const newUser = {
       id: `user-${Date.now().toString().slice(-4)}`,
       fullName: userData.fullName || 'New Traveler',
@@ -251,6 +268,7 @@ export function AppProvider({ children }) {
       nationality: userData.nationality || 'Philippines / ASEAN',
       phoneNumber: userData.phoneNumber || '+63 917 123 4567',
       role: 'tourist',
+      persona: selectedPersona,
       touristPassId: `SLW-ZAM-${Math.floor(1000 + Math.random() * 9000)}-PH`,
     };
     setCurrentUser(newUser);
@@ -277,7 +295,7 @@ export function AppProvider({ children }) {
     const matchesProvince = selectedProvince === 'all' || poi.province === selectedProvince;
     const matchesSearch =
       searchQuery.trim() === '' ||
-      poi.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (poi.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (poi.cuisine && poi.cuisine.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (poi.address && poi.address.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchesCategory && matchesTier && matchesProvince && matchesSearch;
@@ -320,6 +338,7 @@ export function AppProvider({ children }) {
         setCurrencyPreference,
         prayerTimes,
         nextPrayer,
+        nextMass,
         qiblaBearing,
         isLoading,
         networkQuality,

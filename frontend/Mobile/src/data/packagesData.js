@@ -1,5 +1,5 @@
 /**
- * Hermosa-Tourism Tour Packages Data
+ * SafarGo Tour Packages Data
  * Aligned with backend PackageAndGuideSeeder
  * Statutory Inclusions Matrix (Transportation, Fees, Activities, Attractions)
  * & Prayer-Aligned Itinerary (Fajr, Dhuhr, Asr, Maghrib, Isha)
@@ -13,8 +13,8 @@ export const DEFAULT_PACKAGES = [
     title: 'Guided Tour Package (All-Inclusive)',
     tagline: 'VIP Guided Tour with Accredited Guide & Private Transfers',
     badge: 'PRAYER-ALIGNED & ALL-INCLUSIVE',
-    badgeColor: '#C11944',
-    badgeBg: '#FFDEF6',
+    badgeColor: '#B84625',
+    badgeBg: '#FBECE7',
     price: '₱6,500',
     price_php: 6500,
     priceUnit: '/ person (all-inclusive)',
@@ -103,8 +103,8 @@ export const DEFAULT_PACKAGES = [
     title: 'Flexible Tour Pass',
     tagline: 'Recommended Itinerary & Pre-Arranged City Logistics',
     badge: 'PRAYER-AWARE & FLEXIBLE',
-    badgeColor: '#433458',
-    badgeBg: '#EDE9FE',
+    badgeColor: '#0D3B3E',
+    badgeBg: '#E8F2F1',
     price: '₱2,400',
     price_php: 2400,
     priceUnit: '/ person',

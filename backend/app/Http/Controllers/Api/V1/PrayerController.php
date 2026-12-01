@@ -70,12 +70,52 @@ class PrayerController extends Controller
 
         $qiblaBearing = $this->calculateQiblaBearing($lat, $lng);
 
+        $masses = [
+            ['name' => 'Morning Mass', 'time' => '06:00', 'location' => 'Fort Pilar Shrine & Cathedral'],
+            ['name' => 'Cathedral Mass', 'time' => '08:00', 'location' => 'Metropolitan Cathedral'],
+            ['name' => 'Midday Mass', 'time' => '12:15', 'location' => 'Fort Pilar Marian Shrine'],
+            ['name' => 'Evening Mass', 'time' => '17:30', 'location' => 'Fort Pilar Shrine & Cathedral'],
+        ];
+
+        $nextMass = null;
+        foreach ($masses as $m) {
+            [$h, $min] = explode(':', $m['time']);
+            $massMinutes = ((int) $h) * 60 + ((int) $min);
+            if ($massMinutes > $currentMinutes) {
+                $diff = $massMinutes - $currentMinutes;
+                $hours = floor($diff / 60);
+                $mins = $diff % 60;
+                $nextMass = [
+                    'name' => $m['name'],
+                    'time' => $m['time'],
+                    'location' => $m['location'],
+                    'countdown' => $hours > 0 ? "in {$hours}h {$mins}m" : "in {$mins}m",
+                ];
+                break;
+            }
+        }
+
+        if (! $nextMass) {
+            $nextMass = [
+                'name' => 'Morning Mass',
+                'time' => '06:00',
+                'location' => 'Fort Pilar Shrine & Cathedral',
+                'countdown' => 'Tomorrow',
+            ];
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
                 'timings' => $timings,
                 'nextPrayer' => $nextPrayer,
                 'qiblaBearing' => $qiblaBearing,
+                'christianMasses' => [
+                    'shrine' => 'Fort Pilar Marian Shrine & Zamboanga Cathedral',
+                    'dailyMasses' => ['06:00', '08:00', '12:15', '17:30'],
+                    'nextMass' => $nextMass,
+                    'novenaNote' => 'Wednesday Novena to Our Lady of the Pillar & Perpetual Help',
+                ],
                 'location' => [
                     'city' => 'Zamboanga City',
                     'latitude' => $lat,

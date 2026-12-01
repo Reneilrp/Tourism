@@ -15,6 +15,7 @@ import { colors } from '../theme/colors';
 import { formatDistance } from '../utils/qibla';
 import HalalBadge from './HalalBadge';
 import { useApp } from '../context/AppContext';
+import { resolvePoiImage } from '../utils/imageSource';
 
 const { width } = Dimensions.get('window');
 
@@ -190,7 +191,7 @@ export default function MapPlaceBottomSheet({
                   <Ionicons
                     name={expandedBadges ? 'chevron-back' : 'ellipsis-horizontal'}
                     size={11}
-                    color="#433458"
+                    color={colors.tealDeep}
                   />
                 </TouchableOpacity>
               )}
@@ -222,7 +223,7 @@ export default function MapPlaceBottomSheet({
 
         {/* Place Info Row */}
         <View style={styles.mainInfoRow}>
-          <Image source={{ uri: poi?.image }} style={styles.thumbnail} />
+          <Image source={resolvePoiImage(poi?.image)} style={styles.thumbnail} />
           <View style={styles.mainTextCol}>
             <Text style={styles.title} numberOfLines={1}>
               {poi?.name}
@@ -372,9 +373,9 @@ const styles = StyleSheet.create({
   moreBadgesBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -383,7 +384,7 @@ const styles = StyleSheet.create({
   moreBadgesText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
   },
   distanceBadge: {
     flexDirection: 'row',
@@ -471,9 +472,9 @@ const styles = StyleSheet.create({
   supplierContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF0F8',
+    backgroundColor: colors.sandstone,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,

@@ -74,6 +74,7 @@ export async function askGeminiConcierge({
   days = 1,
   vibe = 'balanced',
   halalStrict = false,
+  persona = 'halal_tourist',
 }) {
   try {
     const res = await fetch(`${API_BASE}/concierge`, {
@@ -87,6 +88,7 @@ export async function askGeminiConcierge({
         days,
         vibe,
         halal_strict: halalStrict,
+        persona,
       }),
     });
     if (res.ok) {
@@ -100,11 +102,12 @@ export async function askGeminiConcierge({
   }
 
   const all = getFallbackPOIs();
-  const pool = halalStrict
+  const pool = halalStrict && persona === 'halal_tourist'
     ? all.filter((p) => p.tier === 'tier1' || p.tier === 'tier2')
     : all;
   const dining = pool.filter((p) => p.category === 'dining');
   const worship = pool.filter((p) => p.category === 'worship');
+  const churches = pool.filter((p) => p.category === 'church');
   const cultural = pool.filter((p) => p.category === 'cultural' || p.category === 'market');
 
   const firstStop =
@@ -112,15 +115,34 @@ export async function askGeminiConcierge({
       ? dining[0]
       : vibe === 'mosque'
       ? worship[0]
+      : vibe === 'shrine'
+      ? churches[0] || cultural[0]
       : cultural[0] || worship[0];
 
-  const picks = [
-    { time: '08:30 AM', prayer_note: 'Morning start after Fajr', poi: firstStop },
-    { time: '11:45 AM', prayer_note: 'Dhuhr prayer window (12:08 PM)', poi: worship[0] || pool[0] },
-    { time: '01:00 PM', prayer_note: 'Post-Dhuhr Halal lunch', poi: dining[0] || pool[1] },
-    { time: '03:15 PM', prayer_note: 'Asr prayer stop (03:20 PM)', poi: cultural[1] || worship[1] || pool[2] },
-    { time: '05:45 PM', prayer_note: 'Maghrib & sunset dinner (06:14 PM)', poi: dining[1] || dining[0] || pool[3] },
-  ];
+  const picks =
+    persona === 'christian_pilgrim' || vibe === 'shrine'
+      ? [
+          { time: '08:00 AM', prayer_note: 'Morning Mass & Heritage Start', poi: churches[0] || cultural[0] },
+          { time: '10:00 AM', prayer_note: '17th-Century Heritage Walk', poi: cultural[0] || pool[0] },
+          { time: '12:15 PM', prayer_note: 'Midday Shrine Mass & Candle Prayer', poi: churches[1] || churches[0] || cultural[0] },
+          { time: '01:30 PM', prayer_note: 'Local Zamboanga Lunch', poi: dining[0] || pool[1] },
+          { time: '05:30 PM', prayer_note: 'Evening Novena / Sunset Walk', poi: dining[1] || dining[0] || pool[3] },
+        ]
+      : persona === 'foreign_tourist'
+      ? [
+          { time: '09:00 AM', prayer_note: 'Morning Heritage Landmark', poi: cultural[0] || firstStop },
+          { time: '11:00 AM', prayer_note: 'Historic Coastal Architecture', poi: churches[0] || worship[0] || pool[0] },
+          { time: '12:30 PM', prayer_note: 'Zamboanga Culinary Stop', poi: dining[0] || pool[1] },
+          { time: '03:00 PM', prayer_note: 'Local Craft & Souk Exploration', poi: cultural[1] || pool[2] },
+          { time: '05:45 PM', prayer_note: 'Sunset Waterfront Dinner', poi: dining[1] || dining[0] || pool[3] },
+        ]
+      : [
+          { time: '08:30 AM', prayer_note: 'Morning start after Fajr', poi: firstStop },
+          { time: '11:45 AM', prayer_note: 'Dhuhr prayer window (12:08 PM)', poi: worship[0] || pool[0] },
+          { time: '01:00 PM', prayer_note: 'Post-Dhuhr Halal lunch', poi: dining[0] || pool[1] },
+          { time: '03:15 PM', prayer_note: 'Asr prayer stop (03:20 PM)', poi: cultural[1] || worship[1] || pool[2] },
+          { time: '05:45 PM', prayer_note: 'Maghrib & sunset dinner (06:14 PM)', poi: dining[1] || dining[0] || pool[3] },
+        ];
 
   const seen = new Set();
   const stops = [];
@@ -138,23 +160,38 @@ export async function askGeminiConcierge({
     });
   }
 
+  const title =
+    days > 1
+      ? `${days}-Day Zamboanga Interfaith & Heritage Trail`
+      : persona === 'christian_pilgrim'
+      ? 'Zamboanga Shrine & Mass Heritage Trail'
+      : persona === 'foreign_tourist'
+      ? 'Zamboanga Heritage & Culinary Day Trail'
+      : 'Zamboanga Prayer-Aligned Day Trail';
+
+  const assuranceNote =
+    persona === 'christian_pilgrim'
+      ? 'Includes Fort Pilar Marian Shrine (daily Masses 6:00 AM, 12:15 PM, 5:30 PM) and Metropolitan Cathedral alongside Zamboanga heritage & dining.'
+      : persona === 'foreign_tourist'
+      ? 'Balanced cross-cultural route spanning Spanish-era fortresses, historic mosques, and Zamboanga coastal cuisine.'
+      : 'All listed dining spots are NCMF-certified or Muslim-owned, and mosques include wudu & female prayer areas.';
+
   return {
     success: true,
     source: 'offline-grounded',
     model: 'gemini-2.5-flash',
     data: {
-      title: days > 1 ? `${days}-Day Zamboanga Halal & Heritage Trail` : 'Zamboanga Prayer-Aligned Day Trail',
-      summary: `Curated around "${prompt}" using verified Zamboanga City landmarks, Halal kitchens, and historic mosques.`,
+      title,
+      summary: `Curated around "${prompt}" using verified Zamboanga City landmarks, worship spaces, and historic districts.`,
       recommended_package: {
         package_code: days >= 2 ? 'package_a' : 'package_b',
         reason:
           days >= 2
             ? 'Best for multi-day exploration with private transfers and an accredited guide.'
-            : 'Fits a flexible self-paced day circuit with prayer-time alerts.',
+            : 'Fits a flexible self-paced day circuit with schedule alerts.',
       },
       stops,
-      halal_assurance_note:
-        'All listed dining spots are NCMF-certified or Muslim-owned, and mosques include wudu & female prayer areas.',
+      halal_assurance_note: assuranceNote,
     },
   };
 }
@@ -355,6 +392,54 @@ export function getFallbackPOIs() {
       amenities: [
         { id: 'wudu_area', label: 'Running Water Wudu Stations' },
         { id: 'female_section', label: 'Separate Female Prayer Room' },
+      ],
+    },
+    {
+      id: 'poi-fort-pilar-shrine',
+      name: 'Fort Pilar Marian Shrine (Our Lady of the Pillar)',
+      category: 'church',
+      tier: 'tier3',
+      certBody: 'Archdiocese of Zamboanga Heritage Shrine',
+      certNumber: 'SHRINE-ZAM-1635',
+      rating: 4.95,
+      reviewCount: 640,
+      priceRange: 'Free',
+      cuisine: 'Catholic Marian Shrine & Candle Prayer (Mass: 6AM, 12:15PM, 5:30PM)',
+      address: 'Fort Pilar Esplanade, Paseo del Mar, Sta. Barbara, Zamboanga City',
+      latitude: 6.9026,
+      longitude: 122.0819,
+      hours: 'Open 24 Hours (Daily Masses 06:00 AM, 12:15 PM, 05:30 PM)',
+      phone: '+63 62 991 2248',
+      image: 'https://images.unsplash.com/photo-1548625149-fc4a29cf7092?auto=format&fit=crop&w=800&q=80',
+      description: 'Revered open-air Roman Catholic Marian Shrine beside the 17th-century Fort Pilar ramparts with candle lighting and daily Holy Mass.',
+      status: 'approved',
+      amenities: [
+        { id: 'prayer_space', label: 'Dedicated Prayer & Reflection Area' },
+        { id: 'wheelchair', label: 'Wheelchair Accessible Ramps' },
+      ],
+    },
+    {
+      id: 'poi-zamboanga-cathedral',
+      name: 'Metropolitan Cathedral of the Immaculate Conception',
+      category: 'church',
+      tier: 'tier3',
+      certBody: 'Roman Catholic Archdiocese of Zamboanga',
+      certNumber: 'CATH-ZAM-01',
+      rating: 4.90,
+      reviewCount: 410,
+      priceRange: 'Free',
+      cuisine: 'Archdiocese Cathedral & Daily Mass (6AM, 8AM, 5:30PM)',
+      address: 'La Purisima Street, Downtown, Zamboanga City',
+      latitude: 6.9062,
+      longitude: 122.0757,
+      hours: '05:30 AM - 07:30 PM (Daily & Sunday Masses)',
+      phone: '+63 62 991 1329',
+      image: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&w=800&q=80',
+      description: 'Seat of the Roman Catholic Archdiocese of Zamboanga featuring stained-glass windows and daily Eucharistic adoration.',
+      status: 'approved',
+      amenities: [
+        { id: 'prayer_space', label: 'Dedicated Prayer & Reflection Area' },
+        { id: 'parking', label: 'Visitor Parking Available' },
       ],
     },
   ];

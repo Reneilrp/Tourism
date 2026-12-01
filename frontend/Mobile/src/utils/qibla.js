@@ -139,3 +139,37 @@ export function getNextPrayer(prayerTimes) {
     countdown: 'Tomorrow',
   };
 }
+
+export const FORT_PILAR_MASS_SCHEDULE = [
+  { name: 'Morning Mass', time: '06:00', location: 'Fort Pilar Marian Shrine' },
+  { name: 'Cathedral Mass', time: '08:00', location: 'Metropolitan Cathedral' },
+  { name: 'Midday Mass', time: '12:15', location: 'Fort Pilar Marian Shrine' },
+  { name: 'Evening Mass', time: '17:30', location: 'Fort Pilar Shrine & Cathedral' },
+];
+
+export function getNextMassWindow(nowDate = new Date()) {
+  const currentMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+  for (const mass of FORT_PILAR_MASS_SCHEDULE) {
+    const [h, m] = mass.time.split(':').map(Number);
+    const massMinutes = h * 60 + m;
+    if (massMinutes > currentMinutes) {
+      const diff = massMinutes - currentMinutes;
+      const hoursLeft = Math.floor(diff / 60);
+      const minsLeft = diff % 60;
+      return {
+        name: mass.name,
+        time: mass.time,
+        location: mass.location,
+        countdown: hoursLeft > 0 ? `in ${hoursLeft}h ${minsLeft}m` : `in ${minsLeft}m`,
+      };
+    }
+  }
+
+  return {
+    name: 'Morning Mass',
+    time: '06:00',
+    location: 'Fort Pilar Marian Shrine',
+    countdown: 'Tomorrow',
+  };
+}

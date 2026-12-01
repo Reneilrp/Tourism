@@ -42,6 +42,7 @@ export default function ProfileScreen({ navigation }) {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
+  const [authPersona, setAuthPersona] = useState(userPersona || 'halal_tourist');
 
   // Personal Details State
   const [personalDetails, setPersonalDetails] = useState({
@@ -94,9 +95,9 @@ export default function ProfileScreen({ navigation }) {
     }
 
     if (authTab === 'login') {
-      loginUser({ email: authEmail, role: 'tourist' });
+      loginUser({ email: authEmail, role: 'tourist', persona: authPersona });
     } else {
-      registerUser({ email: authEmail, fullName: authName, role: 'tourist' });
+      registerUser({ email: authEmail, fullName: authName, role: 'tourist', persona: authPersona });
     }
     setAuthModalVisible(false);
   };
@@ -289,9 +290,11 @@ export default function ProfileScreen({ navigation }) {
               <View style={{ flex: 1 }}>
                 <Text style={styles.tileTitle}>Traveler Style</Text>
                 <Text style={styles.tileSub}>
-                  {userPersona === 'foreign_tourist'
-                    ? 'Foreign / International Tourist'
-                    : 'Halal Pilgrim / Family Tourist'}
+                  {userPersona === 'christian_pilgrim'
+                    ? 'Christian / Catholic Pilgrim'
+                    : userPersona === 'foreign_tourist'
+                    ? 'Heritage / International Explorer'
+                    : 'Halal / Muslim Traveler'}
                 </Text>
               </View>
               <Ionicons
@@ -304,22 +307,30 @@ export default function ProfileScreen({ navigation }) {
             {expandedSection === 'persona' && (
               <View style={styles.accordionBody}>
                 <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10, lineHeight: 17 }}>
-                  Select your travel style to customize currency defaults, packages, and Halal dining filters:
+                  Select your travel style to customize prayer/Mass indicators, AI itineraries, and directory highlights:
                 </Text>
 
                 {[
                   {
                     id: 'halal_tourist',
-                    title: 'Halal Pilgrim / Family Tourist',
-                    desc: 'Qibla compass, prayer times, NCMF certified dining, and family heritage packages.',
+                    title: 'Halal / Muslim Traveler',
+                    desc: 'Qibla compass, 5 daily Salah times, NCMF certified dining, and mosque trails.',
                     icon: 'moon-outline',
                     color: '#1B7F5C',
                     bg: '#E6F5EF',
                   },
                   {
+                    id: 'christian_pilgrim',
+                    title: 'Christian / Catholic Pilgrim',
+                    desc: 'Fort Pilar Marian Shrine & Cathedral Mass windows, candle prayer, and heritage sites.',
+                    icon: 'flame-outline',
+                    color: '#B84322',
+                    bg: '#FBECE7',
+                  },
+                  {
                     id: 'foreign_tourist',
-                    title: 'Foreign / International Tourist',
-                    desc: 'Multi-currency rates (USD/MYR), multilingual guides, and arrival transit tips.',
+                    title: 'Heritage / General Explorer',
+                    desc: 'Multi-currency rates (USD/MYR), cross-cultural heritage stops, and local cuisine.',
                     icon: 'globe-outline',
                     color: '#0D3B3E',
                     bg: '#E8F2F1',
@@ -809,6 +820,43 @@ export default function ProfileScreen({ navigation }) {
                 />
               </View>
 
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Traveler Worship / Guide Preference</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {[
+                    { id: 'halal_tourist', label: 'Halal / Muslim' },
+                    { id: 'christian_pilgrim', label: 'Christian / Shrine' },
+                    { id: 'foreign_tourist', label: 'Heritage Explorer' },
+                  ].map((opt) => {
+                    const active = authPersona === opt.id;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        onPress={() => setAuthPersona(opt.id)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 7,
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: active ? colors.tealDeep : colors.border,
+                          backgroundColor: active ? colors.tealDeep : colors.background,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: active ? '#FFFFFF' : colors.textPrimary,
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
               {/* 1-Tap Quick Demo Login (Tourist) */}
               <View style={styles.demoLoginBox}>
                 <Text style={styles.demoLoginTitle}>⚡ Fast 1-Tap Tourist Demo Login:</Text>
@@ -951,7 +999,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 16,
-    paddingBottom: 40,
+    paddingBottom: 92,
   },
   passHeroCard: {
     backgroundColor: '#F8FAFC',

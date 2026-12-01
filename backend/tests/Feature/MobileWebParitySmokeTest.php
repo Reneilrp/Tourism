@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\MsmeApplication;
 use App\Models\Poi;
+use Database\Seeders\InterfaithWorshipSeeder;
 use Database\Seeders\ZambasultaRegionalSeeder;
 use Database\Seeders\ZamboangaPoiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +18,7 @@ class MobileWebParitySmokeTest extends TestCase
         parent::setUp();
         $this->seed(ZamboangaPoiSeeder::class);
         $this->seed(ZambasultaRegionalSeeder::class);
+        $this->seed(InterfaithWorshipSeeder::class);
     }
 
     public function test_health_check_smoke(): void
@@ -160,6 +161,11 @@ class MobileWebParitySmokeTest extends TestCase
                         'countdown',
                     ],
                     'qiblaBearing',
+                    'christianMasses' => [
+                        'shrine',
+                        'dailyMasses',
+                        'nextMass' => ['name', 'time', 'location', 'countdown'],
+                    ],
                 ],
             ]);
 
@@ -196,5 +202,26 @@ class MobileWebParitySmokeTest extends TestCase
             ]);
 
         $this->assertNotEmpty($res->json('data.stops'));
+    }
+
+    public function test_interfaith_church_shrines_and_christian_pilgrim_concierge(): void
+    {
+        $churchRes = $this->getJson('/api/v1/pois?category=church');
+        $churchRes->assertStatus(200);
+        $churches = $churchRes->json('data');
+        $this->assertGreaterThanOrEqual(2, count($churches));
+        $this->assertTrue(collect($churches)->contains(fn ($p) => $p['id'] === 'poi-fort-pilar-shrine'));
+
+        $conciergeRes = $this->postJson('/api/v1/concierge', [
+            'prompt' => 'Fort Pilar Marian Shrine Mass and heritage walk',
+            'days' => 1,
+            'vibe' => 'shrine',
+            'persona' => 'christian_pilgrim',
+            'halal_strict' => false,
+        ]);
+
+        $conciergeRes->assertStatus(200)
+            ->assertJson(['success' => true]);
+        $this->assertNotEmpty($conciergeRes->json('data.stops'));
     }
 }

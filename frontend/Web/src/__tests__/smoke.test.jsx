@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../App';
 import * as api from '../services/api';
 
@@ -95,7 +95,7 @@ describe('SafarGo Tourist-Only Web Suite', () => {
     expect(screen.queryByText(/MSME/i)).not.toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText('Baitul Maal Native Halal Bistro')).toBeInTheDocument();
+      expect(screen.getAllByText('Baitul Maal Native Halal Bistro').length).toBeGreaterThan(0);
     });
   });
 
@@ -103,20 +103,30 @@ describe('SafarGo Tourist-Only Web Suite', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Baitul Maal Native Halal Bistro')).toBeInTheDocument();
+      expect(screen.getAllByText('Baitul Maal Native Halal Bistro').length).toBeGreaterThan(0);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Halal Food$/i }));
-    expect(screen.getByText('Baitul Maal Native Halal Bistro')).toBeInTheDocument();
+    const filterGroup = screen.getByRole('group', { name: /Filter places by category/i });
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /^Halal Food$/i }));
+    expect(screen.getAllByText('Baitul Maal Native Halal Bistro').length).toBeGreaterThan(0);
   });
 
-  it('3. Generates an itinerary via the Gemini AI Concierge', async () => {
+  it('3. Generates an itinerary via the Gemini AI Concierge with traveler persona support', async () => {
     render(<App />);
+
+    const modeGroup = screen.getByRole('group', { name: /Traveler mode/i });
+    fireEvent.click(within(modeGroup).getByRole('button', { name: /Christian Pilgrim/i }));
 
     const genBtn = screen.getByRole('button', { name: /Generate AI Itinerary/i });
     fireEvent.click(genBtn);
 
     await waitFor(() => {
+      expect(api.askGeminiConcierge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          persona: 'christian_pilgrim',
+          halalStrict: false,
+        })
+      );
       expect(screen.getByText('Zamboanga Coastal Mosque & Halal Trail')).toBeInTheDocument();
       expect(screen.getByText('Live Gemini 2.5 Flash')).toBeInTheDocument();
       expect(screen.getByText('NCMF-verified dining included.')).toBeInTheDocument();

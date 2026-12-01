@@ -23,14 +23,6 @@ export const colors = {
   vintaGold: '#E09F3E',
   vintaAqua: '#2A9D8F',
 
-  hermosaMagenta: '#D95D39',
-  hermosaPink: '#F2ECE1',
-  hermosaIndigo: '#0D3B3E',
-  hermosaGold: '#E09F3E',
-  hermosaSand: '#F2ECE1',
-  hermosaCrimson: '#D95D39',
-  hermosaAqua: '#2A9D8F',
-
   // Core Theme Colors
   primary: '#0D3B3E',         // Deep Sulu Teal
   primaryLight: '#E8F2F1',    // Soft Teal Wash

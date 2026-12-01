@@ -64,9 +64,10 @@ export default function ScrollShowcase({ landmarks = [], onViewRegistry }) {
           const flipped = idx % 2 === 1;
           const total = landmarks.length;
           const next = landmarks[idx + 1];
-          const shortName = place.name.split('(')[0].trim();
-          const coords = place.stats.find((s) => s.label === 'Coordinates');
-          const facts = place.stats.filter((s) => s.label !== 'Coordinates').slice(0, 3);
+          const shortName = (place.name || '').split('(')[0].trim();
+          const stats = Array.isArray(place.stats) ? place.stats : [];
+          const coords = stats.find((s) => s.label === 'Coordinates');
+          const facts = stats.filter((s) => s.label !== 'Coordinates').slice(0, 3);
           const ctaLabel =
             place.category === 'worship'
               ? 'See all mosques'
@@ -77,11 +78,11 @@ export default function ScrollShowcase({ landmarks = [], onViewRegistry }) {
           return (
             <article
               key={place.id}
-              className={`sticky overflow-hidden ${t.panel}`}
-              style={{ top: HEADER_OFFSET, height: `calc(100svh - ${HEADER_OFFSET})` }}
+              className={`sticky overflow-y-auto lg:overflow-hidden min-h-[calc(100svh-4.25rem)] lg:h-[calc(100svh-4.25rem)] ${t.panel}`}
+              style={{ top: HEADER_OFFSET }}
               aria-label={`${idx + 1} of ${total}: ${shortName}`}
             >
-              <div className="mx-auto h-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 grid grid-rows-[minmax(0,42%)_minmax(0,1fr)] lg:grid-rows-1 lg:grid-cols-12 gap-4 lg:gap-14">
+              <div className="mx-auto h-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 grid grid-rows-[minmax(180px,38%)_minmax(0,1fr)] lg:grid-rows-1 lg:grid-cols-12 gap-4 lg:gap-14">
                 <div
                   className={`relative min-h-0 overflow-hidden rounded-3xl bg-[#082729] lg:col-span-7 order-1 border border-black/10 ${
                     flipped ? 'lg:order-1' : 'lg:order-2'
@@ -97,7 +98,7 @@ export default function ScrollShowcase({ landmarks = [], onViewRegistry }) {
 
                   <span className="absolute top-3 left-3 sm:top-4 sm:left-4 inline-flex items-center gap-1.5 rounded-full bg-[#FAF7F2]/95 text-[#0D3B3E] px-3 py-1 text-xs font-bold shadow">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#1B7F5C]" />
-                    {place.badge.replace('★ ', '')}
+                    {(place.badge || '').replace('★ ', '')}
                   </span>
 
                   {coords && (

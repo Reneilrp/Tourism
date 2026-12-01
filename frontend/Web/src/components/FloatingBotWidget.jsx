@@ -389,7 +389,7 @@ export default function FloatingBotWidget({ onViewPackages }) {
                     }`}
                   >
                     <p>{m.text}</p>
-                    {m.plan?.stops?.length > 0 && (
+                    {Array.isArray(m.plan?.stops) && m.plan.stops.length > 0 && (
                       <ul className="mt-1.5 pt-1.5 border-t border-[#E6DFD3] dark:border-white/15 space-y-1 text-[11px]">
                         {m.plan.stops.slice(0, 3).map((s, i) => (
                           <li key={i} className="font-semibold text-[#0D3B3E] dark:text-[#E09F3E]">

@@ -34,7 +34,11 @@ export default function PackagesScreen({ navigation }) {
   const [bookingPkg, setBookingPkg] = useState(null);
   const [paxCount, setPaxCount] = useState(2);
   const [activeGuestIdx, setActiveGuestIdx] = useState(0);
-  const [travelDate, setTravelDate] = useState('2026-11-05');
+  const [travelDate, setTravelDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    return d.toISOString().split('T')[0];
+  });
   const [guideLanguage, setGuideLanguage] = useState('English & Arabic');
   const [userRoleTag, setUserRoleTag] = useState('foreign_tourist');
   const [travelerName, setTravelerName] = useState(currentUser?.fullName || 'Ahmad bin Abdullah');
@@ -207,7 +211,7 @@ export default function PackagesScreen({ navigation }) {
       const isOnlineInstant = paymentChannel !== 'landbank_official';
 
       const payload = {
-        package_code: bookingPkg.package_code || bookingPkg.id,
+        package_code: bookingPkg?.package_code || bookingPkg?.id,
         user_name: primaryName,
         user_email: travelerEmail,
         user_phone: travelerPhone,
@@ -354,7 +358,7 @@ export default function PackagesScreen({ navigation }) {
           {/* Prayer-Aligned Schedule Notice */}
           {activePackage.is_prayer_aligned && (
             <View style={styles.prayerBanner}>
-              <Ionicons name="moon" size={14} color="#C11944" />
+              <Ionicons name="moon" size={14} color={colors.terracottaDark} />
               <Text style={styles.prayerBannerText}>
                 5 Canonical Prayer Times Aligned (Fajr to Isha) with Dedicated Mosque Stops
               </Text>
@@ -365,7 +369,7 @@ export default function PackagesScreen({ navigation }) {
           {activePackage.inclusions_matrix && (
             <View style={styles.matrixBox}>
               <View style={styles.matrixHeaderRow}>
-                <Ionicons name="shield-checkmark" size={15} color="#C11944" />
+                <Ionicons name="shield-checkmark" size={15} color={colors.terracottaDark} />
                 <Text style={styles.matrixTitle}>Statutory Package Inclusions</Text>
               </View>
               <View style={styles.matrixGrid}>
@@ -393,7 +397,7 @@ export default function PackagesScreen({ navigation }) {
           {activePackage.prayer_itinerary && activePackage.prayer_itinerary.length > 0 && (
             <View style={styles.itineraryCard}>
               <View style={styles.itineraryHeaderRow}>
-                <Ionicons name="time-outline" size={15} color="#433458" />
+                <Ionicons name="time-outline" size={15} color={colors.tealDeep} />
                 <Text style={styles.itineraryTitle}>Daily Schedule & Prayer Stops</Text>
               </View>
               <View style={styles.timelineWrapper}>
@@ -564,7 +568,7 @@ export default function PackagesScreen({ navigation }) {
 
                   {/* QR Code Simulation */}
                   <View style={styles.qrContainer}>
-                    <Ionicons name="qr-code-outline" size={64} color="#433458" />
+                    <Ionicons name="qr-code-outline" size={64} color={colors.tealDeep} />
                     <Text style={styles.qrPayloadText}>
                       VINTAGO://VERIFY/{confirmedBookingRef}/AUTH-2026
                     </Text>
@@ -576,7 +580,7 @@ export default function PackagesScreen({ navigation }) {
 
                   {/* Departure Alert Box */}
                   <View style={styles.reminderCard}>
-                    <Ionicons name="notifications" size={14} color="#C11944" />
+                    <Ionicons name="notifications" size={14} color={colors.terracottaDark} />
                     <Text style={styles.reminderCardText}>
                       {voucherData?.reminder_alert || '⚠️ Departure in 3 days! Please present this digital voucher at assembly.'}
                     </Text>
@@ -666,8 +670,9 @@ export default function PackagesScreen({ navigation }) {
                   <Text style={styles.inputLabel}>Traveler Persona / Classification</Text>
                   <View style={styles.personaRow}>
                     {[
-                      { key: 'foreign_tourist', label: '🌏 Foreign / BIMP-EAGA' },
+                      { key: 'foreign_tourist', label: '🌏 Heritage / Foreign' },
                       { key: 'halal_tourist', label: '🕌 Halal Pilgrim' },
+                      { key: 'christian_pilgrim', label: '⛪ Christian Pilgrim' },
                       { key: 'local_traveler', label: '🎒 Domestic' },
                     ].map((role) => (
                       <TouchableOpacity
@@ -726,7 +731,7 @@ export default function PackagesScreen({ navigation }) {
                 {/* 📋 PASSENGER MANIFEST & GUEST SAFETY ROSTER */}
                 <View style={styles.rosterSection}>
                   <View style={styles.rosterHeader}>
-                    <Ionicons name="people" size={16} color="#C11944" />
+                    <Ionicons name="people" size={16} color={colors.terracottaDark} />
                     <Text style={styles.rosterTitle}>Passenger Manifest ({paxCount} Guests)</Text>
                   </View>
                   <Text style={styles.rosterSubtitle}>
@@ -855,7 +860,7 @@ export default function PackagesScreen({ navigation }) {
                         <Ionicons
                           name={tourists[activeGuestIdx]?.is_pwd ? 'checkbox' : 'square-outline'}
                           size={18}
-                          color={tourists[activeGuestIdx]?.is_pwd ? '#C11944' : '#64748B'}
+                          color={tourists[activeGuestIdx]?.is_pwd ? colors.terracottaDark : '#64748B'}
                         />
                         <Text style={styles.checkboxLabel}>PWD / Special Accessibility Assistance</Text>
                       </TouchableOpacity>
@@ -923,13 +928,13 @@ export default function PackagesScreen({ navigation }) {
                 {/* 💳 OFFICIAL ONLINE PAYMENT & ZERO CASH POLICY */}
                 <View style={styles.paymentSection}>
                   <View style={styles.paymentHeader}>
-                    <Ionicons name="card-outline" size={16} color="#433458" />
+                    <Ionicons name="card-outline" size={16} color={colors.tealDeep} />
                     <Text style={styles.paymentTitle}>Online Payment Gateway</Text>
                   </View>
 
                   {/* Zero Cash Warning Banner */}
                   <View style={styles.zeroCashNotice}>
-                    <Ionicons name="shield-checkmark" size={14} color="#C11944" />
+                    <Ionicons name="shield-checkmark" size={14} color={colors.terracottaDark} />
                     <Text style={styles.zeroCashText}>
                       Strict Zero On-Site Cash Policy: All payments are processed through accredited municipal gateways (GCash, Maya, Card) or official LandBank SOA deposit. No personal staff accounts or cash on arrival.
                     </Text>
@@ -954,7 +959,7 @@ export default function PackagesScreen({ navigation }) {
                             <Ionicons
                               name={isSel ? 'radio-button-on' : 'radio-button-off'}
                               size={15}
-                              color={isSel ? '#C11944' : '#94A3B8'}
+                              color={isSel ? colors.terracottaDark : '#94A3B8'}
                             />
                             <Text style={[styles.channelName, isSel && styles.channelNameActive]}>
                               {chan.name}
@@ -1083,7 +1088,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 16,
-    paddingBottom: 40,
+    paddingBottom: 92,
   },
   tabSelector: {
     flexDirection: 'row',
@@ -1189,9 +1194,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFF0F5',
+    backgroundColor: colors.accentLight,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -1199,7 +1204,7 @@ const styles = StyleSheet.create({
   prayerBannerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#C11944',
+    color: colors.terracottaDark,
     flex: 1,
     lineHeight: 15,
   },
@@ -1236,7 +1241,7 @@ const styles = StyleSheet.create({
   matrixItemTag: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
     marginBottom: 2,
   },
   matrixItemText: {
@@ -1245,10 +1250,10 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   itineraryCard: {
-    backgroundColor: '#FAF5FF',
+    backgroundColor: colors.sandstone,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: colors.border,
     padding: 12,
     gap: 10,
   },
@@ -1260,7 +1265,7 @@ const styles = StyleSheet.create({
   itineraryTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1284,7 +1289,7 @@ const styles = StyleSheet.create({
   prayerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#C11944',
+    backgroundColor: colors.terracottaDark,
     borderRadius: 4,
     paddingHorizontal: 4,
     paddingVertical: 1,
@@ -1320,9 +1325,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#CBD5E1',
   },
   timelineDotPrayer: {
-    backgroundColor: '#C11944',
+    backgroundColor: colors.terracottaDark,
     borderWidth: 2,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
   },
   timelineDotActivity: {
     backgroundColor: '#64748B',
@@ -1507,10 +1512,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   rosterSection: {
-    backgroundColor: '#FFF5F7',
+    backgroundColor: colors.sandstone,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: colors.border,
     padding: 12,
     gap: 8,
     marginTop: 4,
@@ -1523,13 +1528,13 @@ const styles = StyleSheet.create({
   rosterTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#9F1239',
+    color: colors.tealDeep,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   rosterSubtitle: {
     fontSize: 10,
-    color: '#881337',
+    color: colors.textSecondary,
     lineHeight: 14,
   },
   guestTabsRow: {
@@ -1541,19 +1546,19 @@ const styles = StyleSheet.create({
   guestTabBtn: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FDA4AF',
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
   },
   guestTabBtnActive: {
-    backgroundColor: '#C11944',
-    borderColor: '#C11944',
+    backgroundColor: colors.terracottaDark,
+    borderColor: colors.terracottaDark,
   },
   guestTabText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#9F1239',
+    color: colors.tealDeep,
   },
   guestTabTextActive: {
     color: '#FFFFFF',
@@ -1562,7 +1567,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FEE2E2',
+    borderColor: colors.border,
     padding: 10,
     gap: 8,
   },
@@ -1580,8 +1585,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   genderBtnActive: {
-    backgroundColor: '#FFE4E6',
-    borderColor: '#C11944',
+    backgroundColor: colors.accentLight,
+    borderColor: colors.terracottaDark,
   },
   genderBtnText: {
     fontSize: 10,
@@ -1589,7 +1594,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   genderBtnTextActive: {
-    color: '#C11944',
+    color: colors.terracottaDark,
     fontWeight: '800',
   },
   safetyBox: {
@@ -1783,7 +1788,7 @@ const styles = StyleSheet.create({
   paymentTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1793,13 +1798,13 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#FFF1F2',
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 8,
   },
   zeroCashText: {
     fontSize: 10,
-    color: '#9F1239',
+    color: colors.tealDeep,
     flex: 1,
     lineHeight: 14,
     fontWeight: '600',
@@ -1816,8 +1821,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   channelCardActive: {
-    borderColor: '#C11944',
-    backgroundColor: '#FFF5F7',
+    borderColor: colors.terracottaDark,
+    backgroundColor: colors.sandstone,
   },
   channelHeaderRow: {
     flexDirection: 'row',
@@ -1830,7 +1835,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   channelNameActive: {
-    color: '#C11944',
+    color: colors.terracottaDark,
     fontWeight: '800',
   },
   channelTag: {
@@ -1896,7 +1901,7 @@ const styles = StyleSheet.create({
   voucherCodeNum: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#433458',
+    color: colors.tealDeep,
     fontFamily: 'monospace',
   },
   voucherStatusPill: {
@@ -1946,15 +1951,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFF0F5',
+    backgroundColor: colors.accentLight,
     borderWidth: 1,
-    borderColor: '#FFDEF6',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 8,
   },
   reminderCardText: {
     fontSize: 10,
-    color: '#C11944',
+    color: colors.terracottaDark,
     fontWeight: '700',
     flex: 1,
     lineHeight: 14,

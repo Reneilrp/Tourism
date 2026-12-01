@@ -30,8 +30,6 @@ import {
   checkApiHealth,
   getPOIs,
   getPOIDetail,
-  getMaritimePorts,
-  getMaritimeRoutes,
   syncOfflineBundle,
   postReview,
   getTodayPrayers,
@@ -44,6 +42,7 @@ import {
   calculateQiblaBearing,
   formatDistance,
   getNextPrayer,
+  getNextMassWindow,
   GRAND_MOSQUE_ZAMBOANGA,
 } from '../src/utils/qibla';
 import { fetchMapboxRoute } from '../src/services/directionsService';
@@ -115,18 +114,6 @@ describe('Mobile & Web Parity Smoke Test Suite', () => {
       const detail = await getPOIDetail('poi-sadik-grand-mosque');
       expect(detail).toBeDefined();
       expect(detail.id).toBe('poi-sadik-grand-mosque');
-    });
-
-    test('getMaritimePorts safely returns empty array after clean decommission', async () => {
-      const ports = await getMaritimePorts();
-      expect(Array.isArray(ports)).toBe(true);
-      expect(ports.length).toBe(0);
-    });
-
-    test('getMaritimeRoutes safely returns empty array after clean decommission', async () => {
-      const routes = await getMaritimeRoutes();
-      expect(Array.isArray(routes)).toBe(true);
-      expect(routes.length).toBe(0);
     });
 
     test('syncOfflineBundle stores bundle in AsyncStorage for low-bandwidth travel', async () => {
@@ -448,6 +435,26 @@ describe('Mobile & Web Parity Smoke Test Suite', () => {
       expect(plan.success).toBe(true);
       expect(plan.data.recommended_package.package_code).toBe('package_a');
       expect(plan.data.stops.length).toBeGreaterThanOrEqual(3);
+    });
+
+    test('PROVEN 4: Christian Pilgrim concierge & Fort Pilar Mass window work offline', async () => {
+      global.fetch.mockRejectedValueOnce(new Error('Offline mode'));
+
+      const nextMass = getNextMassWindow();
+      expect(nextMass).toHaveProperty('name');
+      expect(nextMass).toHaveProperty('time');
+
+      const plan = await askGeminiConcierge({
+        prompt: 'Fort Pilar Shrine Mass & heritage tour',
+        days: 1,
+        vibe: 'shrine',
+        persona: 'christian_pilgrim',
+        halalStrict: false,
+      });
+
+      expect(plan.success).toBe(true);
+      expect(plan.data.title).toContain('Shrine');
+      expect(plan.data.stops.some((s) => s.poi_id === 'poi-fort-pilar-shrine')).toBe(true);
     });
   });
 

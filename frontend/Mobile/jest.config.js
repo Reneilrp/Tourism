@@ -6,5 +6,6 @@ module.exports = {
   ],
   moduleNameMapper: {
     '^expo/virtual/env$': '<rootDir>/__tests__/__mocks__/expoEnvMock.js',
+    '\\.(png|jpg|jpeg|webp|gif|svg)$': '<rootDir>/__tests__/__mocks__/assetMock.js',
   },
 };

@@ -5,6 +5,7 @@ import { colors } from '../theme/colors';
 import { formatDistance } from '../utils/qibla';
 import HalalBadge from './HalalBadge';
 import { useApp } from '../context/AppContext';
+import { resolvePoiImage } from '../utils/imageSource';
 
 export default function POICard({ poi, onPress, horizontal = false }) {
   const { isFavourite, toggleFavourite } = useApp();
@@ -19,7 +20,7 @@ export default function POICard({ poi, onPress, horizontal = false }) {
       onPress={onPress}
     >
       <View style={[styles.imageContainer, horizontal && styles.imageContainerHorizontal]}>
-        <Image source={{ uri: poi.image }} style={styles.image} resizeMode="cover" />
+        <Image source={resolvePoiImage(poi.image)} style={styles.image} resizeMode="cover" />
         <View style={styles.topBadgeRow}>
           <HalalBadge tier={poi.tier} size="small" />
           <TouchableOpacity

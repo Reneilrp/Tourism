@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { HALAL_TIERS } from '../data/tiers';
+import { resolvePoiImage } from '../utils/imageSource';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.72;
@@ -23,6 +24,8 @@ export default function OverviewScreen({ navigation }) {
     recentPlaces,
     addToRecent,
     nextPrayer,
+    nextMass,
+    userPersona,
     isOffline,
     isLowBandwidth,
     syncOfflineData,
@@ -39,17 +42,19 @@ export default function OverviewScreen({ navigation }) {
     navigation.navigate('Map');
   };
 
+  const safePOIs = Array.isArray(allPOIs) ? allPOIs : [];
+
   // Curated lists
-  const recommendedPOIs = allPOIs
-    .filter((p) => p.rating >= 4.8)
+  const recommendedPOIs = safePOIs
+    .filter((p) => (Number(p?.rating) || 0) >= 4.8)
     .slice(0, 6);
 
-  const mostVisitedPOIs = [...allPOIs]
-    .sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0))
+  const mostVisitedPOIs = [...safePOIs]
+    .sort((a, b) => (b?.reviewCount || 0) - (a?.reviewCount || 0))
     .slice(0, 6);
 
-  const heritageMosques = allPOIs
-    .filter((p) => p.category === 'worship')
+  const heritageMosques = safePOIs
+    .filter((p) => p?.category === 'worship')
     .slice(0, 5);
 
   return (
@@ -72,13 +77,45 @@ export default function OverviewScreen({ navigation }) {
           <TouchableOpacity
             style={styles.prayerBadge}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('QiblaCompass')}
+            onPress={() => {
+              if (userPersona === 'christian_pilgrim') {
+                navigation.navigate('PlaceDetail', { poiId: 'poi-fort-pilar-shrine' });
+              } else if (userPersona === 'foreign_tourist') {
+                navigation.navigate('Profile');
+              } else {
+                navigation.navigate('QiblaCompass');
+              }
+            }}
           >
-            <Ionicons name="moon" size={14} color="#F59E0B" />
+            <Ionicons
+              name={
+                userPersona === 'christian_pilgrim'
+                  ? 'flame'
+                  : userPersona === 'foreign_tourist'
+                  ? 'compass'
+                  : 'moon'
+              }
+              size={14}
+              color={userPersona === 'christian_pilgrim' ? colors.terracotta : colors.ochre}
+            />
             <View>
-              <Text style={styles.prayerBadgeLabel}>Next Prayer</Text>
+              <Text style={styles.prayerBadgeLabel}>
+                {userPersona === 'christian_pilgrim'
+                  ? 'Next Shrine Mass'
+                  : userPersona === 'foreign_tourist'
+                  ? 'Explorer Mode'
+                  : 'Next Prayer'}
+              </Text>
               <Text style={styles.prayerBadgeTime}>
-                {nextPrayer ? `${nextPrayer.name} ${nextPrayer.time}` : 'Prayers'}
+                {userPersona === 'christian_pilgrim'
+                  ? nextMass
+                    ? `${nextMass.name} ${nextMass.time}`
+                    : 'Fort Pilar 12:15'
+                  : userPersona === 'foreign_tourist'
+                  ? 'Zamboanga Guide'
+                  : nextPrayer
+                  ? `${nextPrayer.name} ${nextPrayer.time}`
+                  : 'Prayers'}
               </Text>
             </View>
           </TouchableOpacity>
@@ -190,7 +227,7 @@ export default function OverviewScreen({ navigation }) {
                   activeOpacity={0.85}
                   onPress={() => handleOpenDetail(poi)}
                 >
-                  <Image source={{ uri: poi.image }} style={styles.cardImage} />
+                  <Image source={resolvePoiImage(poi.image)} style={styles.cardImage} />
                   <View style={[styles.tierTag, { backgroundColor: tierInfo.badgeBg }]}>
                     <Ionicons name={tierInfo.icon} size={11} color={tierInfo.textColor} />
                     <Text style={[styles.tierTagText, { color: tierInfo.textColor }]}>
@@ -209,7 +246,7 @@ export default function OverviewScreen({ navigation }) {
                     <View style={styles.cardFooter}>
                       <View style={styles.ratingBox}>
                         <Ionicons name="star" size={12} color="#F59E0B" />
-                        <Text style={styles.ratingText}>{poi.rating.toFixed(1)}</Text>
+                        <Text style={styles.ratingText}>{(Number(poi?.rating) || 5.0).toFixed(1)}</Text>
                         <Text style={styles.reviewCount}>({poi.reviewCount})</Text>
                       </View>
                       <Text style={styles.provinceText}>📍 {poi.province || 'Zamboanga'}</Text>
@@ -245,7 +282,7 @@ export default function OverviewScreen({ navigation }) {
                 activeOpacity={0.85}
                 onPress={() => handleOpenDetail(poi)}
               >
-                <Image source={{ uri: poi.image }} style={styles.cardImage} />
+                <Image source={resolvePoiImage(poi.image)} style={styles.cardImage} />
                 <View style={styles.visitedPill}>
                   <Text style={styles.visitedPillText}>🏆 {poi.reviewCount}+ Pilgrims</Text>
                 </View>
@@ -261,7 +298,7 @@ export default function OverviewScreen({ navigation }) {
                   <View style={styles.cardFooter}>
                     <View style={styles.ratingBox}>
                       <Ionicons name="star" size={12} color="#F59E0B" />
-                      <Text style={styles.ratingText}>{poi.rating.toFixed(1)}</Text>
+                      <Text style={styles.ratingText}>{(Number(poi?.rating) || 5.0).toFixed(1)}</Text>
                     </View>
                     <Text style={styles.provinceText}>📍 {poi.province || 'Region IX'}</Text>
                   </View>
@@ -293,7 +330,7 @@ export default function OverviewScreen({ navigation }) {
                   activeOpacity={0.85}
                   onPress={() => handleOpenDetail(poi)}
                 >
-                  <Image source={{ uri: poi.image }} style={styles.recentMiniImage} />
+                  <Image source={resolvePoiImage(poi.image)} style={styles.recentMiniImage} />
                   <View style={styles.recentMiniBody}>
                     <Text style={styles.recentMiniTitle} numberOfLines={1}>
                       {poi.name}
@@ -483,7 +520,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#074834',
+    backgroundColor: colors.tealDeep,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
@@ -516,7 +553,7 @@ const styles = StyleSheet.create({
     color: '#92400E',
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 92,
     gap: 24,
   },
   heroCard: {

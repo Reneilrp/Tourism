@@ -52,6 +52,8 @@ function BottomTabs() {
             iconName = focused ? 'compass' : 'compass-outline';
           } else if (route.name === 'Map') {
             iconName = focused ? 'map' : 'map-outline';
+          } else if (route.name === 'Concierge') {
+            iconName = focused ? 'sparkles' : 'sparkles-outline';
           } else if (route.name === 'Packages') {
             iconName = focused ? 'briefcase' : 'briefcase-outline';
           } else if (route.name === 'Profile') {
@@ -71,6 +73,11 @@ function BottomTabs() {
         name="Map"
         component={MapScreen}
         options={{ tabBarLabel: 'Map' }}
+      />
+      <Tab.Screen
+        name="Concierge"
+        component={ConciergeScreen}
+        options={{ tabBarLabel: 'Ask AI' }}
       />
       <Tab.Screen
         name="Packages"
@@ -109,11 +116,6 @@ export default function AppNavigator() {
           }}
         >
           <Stack.Screen name="MainTabs" component={BottomTabs} />
-          <Stack.Screen
-            name="Concierge"
-            component={ConciergeScreen}
-            options={{ animation: 'slide_from_bottom' }}
-          />
           <Stack.Screen
             name="PlaceDetail"
             component={PlaceDetailScreen}

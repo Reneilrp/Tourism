@@ -27,8 +27,9 @@ npx expo start
 1. **Backend on Cloud Run:**
    ```bash
    cd backend
-   gcloud run deploy safargo-api --source . --allow-unauthenticated --set-env-vars="GEMINI_API_KEY=YOUR_KEY"
+   gcloud run deploy safargo-api --source . --allow-unauthenticated --set-env-vars="GEMINI_API_KEY=YOUR_KEY,APP_KEY=base64:YOUR_32_BYTE_KEY"
    ```
+   > Note: `backend/Dockerfile` uses container-local SQLite for hackathon/demo convenience (writes do not persist across Cloud Run restarts); switch `DB_CONNECTION` to Cloud SQL for production persistence. Note that `@rnmapbox/maps` on Mobile requires an EAS Development/Preview build rather than standard Expo Go.
 2. **Web Landing Page on Firebase Hosting:**
    ```bash
    cd frontend/Web
